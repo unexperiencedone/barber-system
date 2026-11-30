@@ -1,0 +1,19 @@
+import { withSerwist } from '@serwist/turbopack';
+
+// One .env for the whole repo (root). Existing environment variables win.
+try {
+  process.loadEnvFile(new URL('../../.env', import.meta.url));
+} catch {
+  // no root .env (CI / production use real environment variables)
+}
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  // Internal workspace packages are shipped as TypeScript source (build log, step 1).
+  transpilePackages: ['@barber/core', '@barber/db', '@barber/ui'],
+  reactStrictMode: true,
+  // lib/tokens.ts reads this one file at runtime (manifest, theme-color, icon): ship it with the server.
+  outputFileTracingIncludes: { '/**': ['../../packages/ui/tokens.css'] },
+};
+
+export default withSerwist(nextConfig);

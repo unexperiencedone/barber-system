@@ -1,5 +1,6 @@
-// Shared flat config. Packages import this and add their own rules (apps/web adds Next.js).
+// One flat config for the whole repo; Next.js rules are scoped to apps/web.
 import js from '@eslint/js';
+import nextVitals from 'eslint-config-next/core-web-vitals';
 import tseslint from 'typescript-eslint';
 import local from './scripts/eslint-plugin-local.mjs';
 
@@ -11,11 +12,12 @@ export default tseslint.config(
       '**/dist/**',
       '**/coverage/**',
       '**/*.d.ts',
-      '**/public/sw.js',
     ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  ...nextVitals.map((c) => ({ ...c, files: ['apps/web/**/*.{ts,tsx}'] })),
+  { settings: { next: { rootDir: 'apps/web' } } },
   {
     plugins: { local },
     rules: {

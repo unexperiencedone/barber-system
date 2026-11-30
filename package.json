@@ -28,6 +28,7 @@
     "@eslint/js": "9.39.5",
     "@types/node": "^22.20.7",
     "eslint": "9.39.5",
+    "eslint-config-next": "16.4.6",
     "prettier": "3.10.1",
     "turbo": "2.11.13",
     "typescript": "6.0.3",
@@ -38,7 +39,8 @@
       "supabase",
       "esbuild",
       "sharp",
-      "@tailwindcss/oxide"
+      "@tailwindcss/oxide",
+      "@swc/core"
     ]
   }
 }

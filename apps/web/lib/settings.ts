@@ -1,0 +1,30 @@
+/**
+ * Product choices that are still UNDECIDED (kickoff brief). Each is a setting with a sensible default,
+ * so changing one later is a config edit, not a refactor. See docs/decisions.md (provisional items).
+ */
+export type Language = 'en' | 'hinglish' | 'hi';
+export type Theme = 'light' | 'dark' | 'system';
+
+export const settings = {
+  appName: process.env.NEXT_PUBLIC_APP_NAME || 'AppName',
+  language: 'en' as Language, // Hinglish / हिन्दी copy arrives in M1 (lib/copy.ts)
+  theme: 'light' as Theme, // tokens.css has no dark variant yet
+  haptics: true, // "leave now" and booking confirmation
+  chimes: true, // Counter Board actions and the watchdog question
+  demoLogin: process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true' && process.env.NODE_ENV !== 'production',
+  defaultLocation: {
+    lat: Number(process.env.NEXT_PUBLIC_DEFAULT_LAT ?? 26.4744),
+    lng: Number(process.env.NEXT_PUBLIC_DEFAULT_LNG ?? 80.2934),
+    label: 'Kakadeo, Kanpur',
+  },
+};
+
+/** Home "What would you like done today?" tiles: each maps to service names in a shop's catalogue. */
+export const SERVICE_TILES = [
+  { key: 'haircut', label: 'Haircut', icon: 'scissors', services: ['Haircut'] },
+  { key: 'cut_beard', label: 'Cut + Beard', icon: 'combo', services: ['Haircut', 'Beard'] },
+  { key: 'beard', label: 'Beard', icon: 'beard', services: ['Beard'] },
+  { key: 'facial', label: 'Facial', icon: 'sparkles', services: ['Facial'] },
+] as const;
+export type TileKey = (typeof SERVICE_TILES)[number]['key'];
+export const DEFAULT_TILE: TileKey = 'haircut';

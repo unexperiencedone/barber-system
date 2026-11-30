@@ -65,3 +65,26 @@ Decisions are explained in full in `decisions.md`; this log says *when* and *whe
   (action / primary / secondary / ghost; sizes `md` ≥ 48 px, `counter` ≥ 56 px), `StatusBadge` (icon + text always),
   `Card`, `SectionLabel`, `CountdownRing`.
 - **Exception:** `packages/ui/test/contrast.test.ts` may contain colour literals (it tests the parser), excluded from both hex checks.
+
+### Step 5 · apps/web (Next.js 16 PWA)
+- Next 16.4 App Router (Turbopack), React 19.3, Tailwind v4 via `@import '@barber/ui/tokens.css'`, shadcn-style
+  components from `@barber/ui`. Serwist via `@serwist/turbopack` (the service worker is served by the
+  `/serwist/[path]` route, not a file in `public/`). Offline = app shell + `/~offline` only; live times are never cached.
+- **Golden rule kept:** pages call `lib/data.ts`, which loads state from `@barber/db` and gets every time from core
+  (`rankNearby`, `findSlots`, `nextFree`/`pinState`, new `trackerView`/`counterView`). `lib/format.ts` only formats.
+- Real seeded data: Home (Direction A order, default tile = last service), tracker `/b/[id]` (ring, leave-by, delay
+  badge, I'm here, Cancel), Counter X `/shop/[id]/counter` (lane tiles auto-fit; one column on a phone), map list,
+  shop page, booking slots. Other §2.1 routes are skeletons naming the milestone.
+- Auth: `proxy.ts` refreshes the Supabase session. Google only on the booking screen / `/login?as=customer`;
+  staff phone OTP on `/login`; dev-only demo buttons (seeded users) behind `NEXT_PUBLIC_ENABLE_DEMO_LOGIN`.
+- Live: `LiveRefresh` subscribes to `shop:` / `booking:` channels through core's `Live` (Supabase adapter) and
+  re-renders on any event, plus a 15–30 s refresh so countdowns move.
+- Settings (undecided choices) in `lib/settings.ts`, all copy in `lib/copy.ts` (Hinglish/हिन्दी later), shown on /account.
+- Tokens reach non-CSS places (manifest, theme-color, generated icon) through `lib/tokens.ts`, which reads
+  `tokens.css` server-side. No image file ships colours: the icon is drawn from tokens at `/icons/[size]`.
+- **Deviation:** tried a Turbopack `?raw` import for tokens.css; Turbopack would not resolve a CSS file as text, so it
+  is a `turbopackIgnore` read + `outputFileTracingIncludes` (no build warnings).
+- Verified in a browser (400 px and 1280 px): Home, tracker (demo customer), counter (demo owner). Changing
+  `--color-action` in tokens.css turned every action button on every screen green; reverted.
+- The seed's "now" is fixed at seed time: run `pnpm db:reset` for a fresh live demo day.
+- One root ESLint config; `eslint-config-next` core-web-vitals scoped to `apps/web`.
