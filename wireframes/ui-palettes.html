@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barber Slot Booking — Chosen UI + Palette Options v0.1</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font:13px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1d1d1f;background:#fafafa;padding:28px}
+  h1{font-size:22px;margin:0 0 6px} h2{font-size:18px;margin:36px 0 6px}
+  .lead{color:#6e6e73;max-width:1000px;margin:0 0 6px}
+  .done{background:#eaf7ef;border:1px solid #9fd3b2;border-radius:8px;padding:8px 10px;max-width:1000px}
+  .pal{border:1px solid #d2d2d7;border-radius:16px;background:#fff;padding:18px;margin-top:16px}
+  .pal-head{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
+  .pal-head .info{flex:1;min-width:260px;max-width:460px}
+  .sw{display:flex;gap:6px;flex-wrap:wrap}
+  .sw div{width:64px;font-size:10px;color:#6e6e73}
+  .sw span{display:block;height:34px;border-radius:8px;border:1px solid rgba(0,0,0,.08);margin-bottom:3px}
+  .row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+  .cap{font-weight:600;font-size:12px;margin:0 0 6px}
+
+  /* themed screens — every colour comes from the palette's variables */
+  .phone{width:236px;height:480px;border:2px solid #1d1d1f;border-radius:26px;background:var(--bg);color:var(--ink);padding:10px;display:flex;flex-direction:column;gap:7px;overflow:hidden}
+  .top{display:flex;justify-content:space-between;font-weight:600;font-size:12px}
+  .card{background:var(--card);border-radius:12px;padding:8px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .muted{color:var(--mid);font-size:11px}
+  .btn{background:var(--pri);color:var(--onpri);border-radius:10px;padding:8px;text-align:center;font-weight:700}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  .btn.acc{background:var(--acc);color:var(--onacc)}
+  .btn.sm{padding:4px 8px;font-size:11px;border-radius:8px}
+  .search{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;color:var(--mid);font-size:12px}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .tile{background:var(--card);border-radius:10px;padding:6px 2px;text-align:center;font-size:10px;font-weight:600;border:1px solid var(--line)}
+  .tile.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+  .big{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .flex{display:flex;align-items:center;gap:6px} .sp{flex:1}
+  .nav{margin-top:auto;display:flex;justify-content:space-around;background:var(--card);border-radius:14px;padding:7px 4px;font-size:10px;color:var(--mid)}
+  .nav b{color:var(--pri)}
+  .badge{display:inline-block;border-radius:10px;padding:2px 7px;font-size:10px;font-weight:700}
+  .neu{background:var(--line);color:var(--mid)} .ok{background:var(--okbg);color:var(--ok)} .warn{background:var(--warnbg);color:var(--warn)} .late{background:var(--latebg);color:var(--late)}
+  .ring{width:128px;height:128px;margin:0 auto;border-radius:50%;border:10px solid var(--line);border-top-color:var(--acc);border-right-color:var(--acc);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;font-variant-numeric:tabular-nums}
+  .tablet{width:520px;height:300px;border:2px solid #1d1d1f;border-radius:16px;background:var(--cbg);color:var(--cink);padding:10px;display:flex;flex-direction:column;gap:7px}
+  .lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:1}
+  .lane{background:var(--ccard);border-radius:12px;padding:9px;display:flex;flex-direction:column;gap:6px;border:2px solid transparent}
+  .lane.free{border-color:var(--ok)} .lane.brk{opacity:.65}
+  .lane .muted{color:var(--cmid)}
+  .tablet .btn.ghost{color:var(--cink);border-color:var(--cline)}
+  .cmp{border-collapse:collapse;max-width:1000px;width:100%;background:#fff}
+  .cmp td,.cmp th{border-bottom:1px solid #d2d2d7;padding:7px;text-align:left}
+</style>
+</head>
+<body>
+<h1>Chosen UI direction + palette options (v0.1)</h1>
+<p class="done"><b>Decided 30 Nov 2026:</b> customer app = <b>Direction A</b> (A1 Home + A2 countdown tracker), with <b>C's "What would you like done today?" tiles built into the A1 Home</b>. Counter Board on tablet = <b>X · Lane tiles</b>.</p>
+<p class="done" style="margin-top:8px"><b>Palette chosen 30 Nov 2026: 3 · Barber Pole (provisional).</b> It is built as design tokens, so it can change later without touching screens.</p>
+<p class="lead">How the merged Home works: the tiles sit at the top. Tapping one (default = your last service) updates the hero card underneath to the best slot for that service: chair time, leave-by time, one-tap Book. Below that come Free near you and Previous bookings. The same three screens are shown in four palettes. Status colours (on time / slipping / late) always come with text, never colour alone.</p>
+
+<div id="palettes"></div>
+
+<h2>Palette comparison</h2>
+<table class="cmp">
+  <tr><th>Palette</th><th>Feel</th><th>Stands out on a shop counter</th><th>Risk</th></tr>
+  <tr><td>1 · Midnight & Saffron</td><td>Trustworthy, premium, a bit Indian-festive</td><td>High (saffron on navy)</td><td>Saffron must not be overused, or it looks like a food app</td></tr>
+  <tr><td>2 · Teal Clock</td><td>Calm, modern, "on time"</td><td>Medium</td><td>Close to many health and fintech apps</td></tr>
+  <tr><td>3 · Barber Pole</td><td>Instantly "barber": red, white, blue</td><td>High</td><td>Red action buttons sit close to the "late" warning colour; late uses a deeper crimson and always has text</td></tr>
+  <tr><td>4 · Graphite & Lime</td><td>Bold, young, dark-mode first</td><td>Very high (Counter Board glare-proof)</td><td>Dark everywhere can feel heavy for older customers</td></tr>
+</table>
+<p class="lead" style="margin-top:10px"><b>My suggestion:</b> <b>1 · Midnight & Saffron</b> for the customer app. Navy reads as reliable, which suits the time guarantee, and saffron is the single action colour. On the tablet, use its dark Counter Board variant, as in palette 4, for glare and contrast.</p>
+
+<script>
+const P=[
+ {name:"1 · Midnight & Saffron",note:"Deep navy for trust, saffron as the one action/countdown colour, warm cream background.",
+  v:{bg:"#FBF8F2",card:"#FFFFFF",ink:"#14213D",mid:"#5E6472",line:"#E4DFD3",pri:"#14213D",onpri:"#FFFFFF",acc:"#F4A300",onacc:"#14213D",
+     ok:"#1E7A46",okbg:"#E3F3EA",warn:"#8A5A00",warnbg:"#FDF0D2",late:"#B42318",latebg:"#FDE7E4",
+     cbg:"#0E1729",ccard:"#18233B",cink:"#F4F1EA",cmid:"#A6AEC2",cline:"#33405E"}},
+ {name:"2 · Teal Clock",note:"Deep teal primary, coral for the countdown, cool off-white.",
+  v:{bg:"#F4F8F8",card:"#FFFFFF",ink:"#10302F",mid:"#5B6B6A",line:"#D7E3E2",pri:"#0F5257",onpri:"#FFFFFF",acc:"#F2665A",onacc:"#FFFFFF",
+     ok:"#1E7A46",okbg:"#E3F3EA",warn:"#8A5A00",warnbg:"#FDF0D2",late:"#B42318",latebg:"#FDE7E4",
+     cbg:"#F4F8F8",ccard:"#FFFFFF",cink:"#10302F",cmid:"#5B6B6A",cline:"#D7E3E2"}},
+ {name:"3 · Barber Pole",note:"Royal blue for UI and navigation, barber red for action buttons and the countdown, crisp white.",
+  v:{bg:"#FFFFFF",card:"#F5F6FA",ink:"#1B1B1F",mid:"#62646E",line:"#E1E3EA",pri:"#1B4F9C",onpri:"#FFFFFF",acc:"#D7263D",onacc:"#FFFFFF",
+     ok:"#1E7A46",okbg:"#E3F3EA",warn:"#8A5A00",warnbg:"#FDF0D2",late:"#9F1239",latebg:"#FCE7EE",
+     cbg:"#FFFFFF",ccard:"#F5F6FA",cink:"#1B1B1F",cmid:"#62646E",cline:"#E1E3EA"}},
+ {name:"4 · Graphite & Lime",note:"Dark-first graphite with an electric lime action colour. Maximum contrast in bright shops.",
+  v:{bg:"#121316",card:"#1D1F24",ink:"#F2F3F5",mid:"#9BA0AA",line:"#2C2F36",pri:"#C6F432",onpri:"#121316",acc:"#C6F432",onacc:"#121316",
+     ok:"#6EE7A0",okbg:"#173326",warn:"#F5C451",warnbg:"#3A2F12",late:"#FF7A70",latebg:"#3D1A18",
+     cbg:"#0B0C0E",ccard:"#1D1F24",cink:"#F2F3F5",cmid:"#9BA0AA",cline:"#2C2F36"}}
+];
+const home=`<div class="phone">
+ <div class="top"><span>● Kakadeo, Kanpur ▾</span><span>🔔</span></div>
+ <b style="font-size:15px">What would you like done today?</b>
+ <div class="tiles"><div class="tile">✂️<br>Haircut</div><div class="tile on">✂️🧔<br>Cut+Beard</div><div class="tile">🧔<br>Beard</div><div class="tile">✨<br>Facial</div></div>
+ <div class="card" style="padding:11px">
+   <div class="flex"><span class="muted">BEST FOR YOU · your usual</span><span class="sp"></span><span class="badge ok">On time</span></div>
+   <b>Style Point Salon</b>
+   <div class="flex" style="margin-top:4px"><div><div class="muted">Chair free</div><div class="big">4:20</div></div><div class="sp"></div><div style="text-align:right"><div class="muted">Leave by</div><div class="big" style="font-size:22px">4:09</div></div></div>
+   <div class="btn acc" style="margin-top:6px">Book 4:20 · ₹230</div>
+ </div>
+ <div class="search">🔍 Search salon or service</div>
+ <div class="muted" style="font-weight:700">FREE NEAR YOU</div>
+ <div class="card flex"><span><b>Looks Unisex</b><br><span class="muted">5 min in traffic</span></span><span class="sp"></span><b>4:30</b></div>
+ <div class="card flex"><span class="muted">Previous · Royal · Haircut</span><span class="sp"></span><span class="btn sm ghost">Rebook</span></div>
+ <div class="nav"><b>Home</b><span>Maps</span><span>Bookings</span><span>Account</span></div>
+</div>`;
+const track=`<div class="phone">
+ <div class="top"><span>Your slot</span><span class="muted">#4K7Q</span></div>
+ <div class="card" style="text-align:center;padding:16px">
+   <div class="ring">11:00</div>
+   <div class="muted" style="margin-top:8px">minutes until you leave</div>
+   <div style="font-weight:700;margin-top:3px">Leave 4:39 · chair 4:50</div>
+ </div>
+ <div class="card flex"><span class="badge warn">Running 10 min late</span><span class="sp"></span><span class="muted">leave 4:49 instead</span></div>
+ <div class="card flex"><span>Style Point · 8 min drive</span><span class="sp"></span><span class="btn sm ghost">Map</span></div>
+ <div class="btn">I'm here</div>
+ <div class="btn ghost">Cancel</div>
+</div>`;
+const counter=`<div class="tablet">
+ <div class="flex"><b>COUNTER · Style Point</b><span class="sp"></span><span class="btn sm ghost">+ Walk-in</span><span class="btn sm ghost">Cashbook</span></div>
+ <div class="lanes">
+  <div class="lane"><div class="flex"><b>RAJU</b><span class="sp"></span><span class="badge warn">8 min left</span></div><div class="muted">Rahul · Cut+Beard</div><div class="sp"></div><div class="btn sm ghost">+ Service</div><div class="btn sm acc">Paid & Done ₹230</div></div>
+  <div class="lane free"><div class="flex"><b>VIKASH</b><span class="sp"></span><span class="badge ok">FREE</span></div><div class="muted">Next: Amit 4:50</div><div class="sp"></div><div class="btn sm acc">Start next</div></div>
+  <div class="lane brk"><div class="flex"><b>AMAN</b><span class="sp"></span><span class="badge neu">☕ BREAK</span></div><div class="muted">back in 12 min</div><div class="sp"></div><div class="btn sm ghost">End break</div></div>
+ </div>
+ <div class="flex" style="font-size:12px"><b>ARRIVED</b>&nbsp;Amit #4K7Q<span class="sp"></span><span class="btn sm acc">Approve → Chair 2</span></div>
+</div>`;
+const host=document.getElementById('palettes');
+P.forEach(p=>{
+  const style=Object.entries(p.v).map(([k,v])=>`--${k}:${v}`).join(';');
+  const keys=[["pri","Primary"],["acc","Action"],["bg","Background"],["ink","Text"],["ok","On time"],["warn","Slipping"],["late","Late"],["cbg","Counter bg"]];
+  const sw=keys.map(([k,l])=>`<div><span style="background:${p.v[k]}"></span>${l}<br>${p.v[k]}</div>`).join('');
+  host.insertAdjacentHTML('beforeend',`<h2>${p.name}</h2><div class="pal" style="${style}">
+   <div class="pal-head"><div class="info">${p.note}</div><div class="sw">${sw}</div></div>
+   <div class="row"><div><p class="cap">A1 + C · Home</p>${home}</div><div><p class="cap">A2 · Tracker</p>${track}</div><div><p class="cap">X · Counter Board (tablet)</p>${counter}</div></div></div>`);
+});
+</script>
+</body>
+</html>

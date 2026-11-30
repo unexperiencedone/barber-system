@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barber Slot Booking — UI/UX Directions v0.1</title>
+<style>
+  :root{--ink:#1d1d1f;--mid:#6e6e73;--line:#d2d2d7;--bg:#f5f5f7;--card:#fff;--acc:#3a3a3c;--acc2:#8e8e93;--ok:#2f8f5b;--warn:#c98a00}
+  *{box-sizing:border-box}
+  body{margin:0;font:13px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:#fafafa;padding:28px}
+  h1{font-size:22px;margin:0 0 6px} h2{font-size:18px;margin:40px 0 4px} h3{font-size:14px;margin:0 0 6px}
+  .lead{color:var(--mid);max-width:980px;margin:0 0 6px}
+  .pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;padding:3px 8px;border-radius:20px;background:#e8e8ed;margin-right:6px}
+  .dir{border:1px solid var(--line);border-radius:16px;background:#fff;padding:18px;margin-top:14px}
+  .row{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+  .meta{flex:1;min-width:280px;max-width:420px}
+  .meta ul{margin:6px 0 10px 18px;padding:0} .meta li{margin:2px 0}
+  .phone{width:230px;height:470px;border:2px solid var(--ink);border-radius:26px;background:var(--bg);padding:10px;display:flex;flex-direction:column;gap:7px;overflow:hidden;position:relative}
+  .cap{font-weight:600;margin:0 0 6px;font-size:12px} .cap small{display:block;font-weight:400;color:var(--mid)}
+  .top{display:flex;justify-content:space-between;font-weight:600;font-size:12px}
+  .card{background:var(--card);border-radius:12px;padding:8px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .muted{color:var(--mid);font-size:11px}
+  .btn{background:var(--acc);color:#fff;border-radius:10px;padding:8px;text-align:center;font-weight:600}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn.sm{padding:4px 8px;font-size:11px;border-radius:8px}
+  .chip{display:inline-block;border:1px solid var(--line);border-radius:14px;padding:3px 9px;font-size:11px;background:#fff;margin:1px}
+  .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .search{background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 10px;color:var(--mid)}
+  .nav{margin-top:auto;display:flex;justify-content:space-around;background:#fff;border-radius:14px;padding:7px 4px;font-size:10px;color:var(--mid)}
+  .nav b{color:var(--ink)}
+  .img{background:linear-gradient(135deg,#d9d9de,#c7c7cc);border-radius:10px}
+  .big{font-size:30px;font-weight:800;letter-spacing:-.02em}
+  .flex{display:flex;align-items:center;gap:6px} .sp{flex:1}
+  .ring{width:54px;height:54px;border-radius:50%;border:6px solid #e5e5ea;border-top-color:var(--acc);border-right-color:var(--acc);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;padding:10px;box-shadow:0 -4px 14px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:6px}
+  .grab{width:36px;height:4px;border-radius:2px;background:#d1d1d6;margin:0 auto 2px}
+  .bubble{background:#fff;border-radius:14px 14px 14px 4px;padding:8px;max-width:85%}
+  .bubble.me{background:var(--acc);color:#fff;border-radius:14px 14px 4px 14px;margin-left:auto}
+  .tablet{width:520px;height:300px;border:2px solid var(--ink);border-radius:16px;background:var(--bg);padding:10px;display:flex;flex-direction:column;gap:7px;overflow:hidden}
+  .lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:1}
+  .lane{background:#fff;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
+  .tl{display:grid;grid-template-columns:60px 1fr;gap:4px;font-size:11px;align-items:center}
+  .track{position:relative;height:26px;background:#fff;border-radius:6px}
+  .blk{position:absolute;top:3px;bottom:3px;border-radius:5px;background:var(--acc);color:#fff;font-size:10px;padding:2px 5px;white-space:nowrap;overflow:hidden}
+  .blk.n{background:#aeaeb2} .blk.b{background:repeating-linear-gradient(45deg,#e5e5ea,#e5e5ea 4px,#fff 4px,#fff 8px);color:var(--mid)}
+  .now{position:absolute;top:-4px;bottom:-4px;width:2px;background:#ff3b30}
+  .cols{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex:1}
+  .col{background:#e9e9ee;border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:5px}
+  .col h4{margin:0;font-size:10px;letter-spacing:.06em;color:var(--mid)}
+  table.cmp{border-collapse:collapse;width:100%;max-width:1100px;background:#fff;border-radius:12px;overflow:hidden}
+  table.cmp th,table.cmp td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+  table.cmp th{background:#f0f0f3}
+  .feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;max-width:1100px}
+  .feat .card{border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<h1>Barber Slot Booking PWA — UI/UX Directions (v0.1)</h1>
+<p style="background:#eaf7ef;border:1px solid #9fd3b2;border-radius:8px;padding:8px 10px;max-width:1000px"><b>Decided 30 Nov 2026:</b> customer app = <b>Direction A</b> (A1 Home + A2 tracker), with <b>C's "What would you like done today?" tiles built into the A1 Home</b>. Counter Board on tablet = <b>X · Lane tiles</b>. Palette options: ui-palettes.html.</p>
+<p class="lead">Three directions for the customer app and three for the Counter Board. All of them keep what we already agreed: the Home screen comes first (location, bell, search, previous bookings + Rebook, free slots near you), the bottom nav is Home · Maps · Bookings · Account, any barber only, Google login at booking, and a 10-min grid. They differ in <b>what the Home screen pushes first and how booking feels</b>. Colours are deliberately neutral grey; the palette comes next.</p>
+<p class="lead">You can mix: pick one customer direction (A/B/C) and one Counter Board layout (X/Y/Z) independently.</p>
+
+<!-- ===================== A ===================== -->
+<h2><span class="pill">A</span>“Time-first” — the app is a clock</h2>
+<div class="dir"><div class="row">
+  <div class="meta">
+    <h3>Idea</h3>
+    <p>Every screen answers one question: <b>“When do I leave home?”</b> The Home screen leads with one giant answer for your most likely haircut, usually a rebook of last time. Booking is 2 taps.</p>
+    <h3>UX features</h3>
+    <ul>
+      <li>Hero card: “Your usual at Style Point · chair free <b>4:20</b> · leave <b>4:09</b>” → one-tap <b>Book</b></li>
+      <li>Free-near-you shown as a time list, not photos</li>
+      <li>Tracker is a full-screen countdown ring, with “leave now” haptic + push</li>
+      <li>Booking sheet: services pre-filled from last visit, edit only if needed</li>
+    </ul>
+    <h3>Best for / risk</h3>
+    <p class="muted">Best for repeat customers and our time-guarantee promise. Weaker for first-time users choosing a new salon (little visual browsing).</p>
+  </div>
+  <div><p class="cap">A1 · Home</p>
+    <div class="phone">
+      <div class="top"><span>● Kakadeo ▾</span><span>🔔</span></div>
+      <div class="search">🔍 Search salon or service</div>
+      <div class="card" style="padding:12px">
+        <div class="muted">YOUR USUAL · Haircut + Beard</div>
+        <b>Style Point Salon</b>
+        <div class="flex" style="margin-top:6px"><div><div class="muted">Chair free</div><div class="big">4:20</div></div><div class="sp"></div><div style="text-align:right"><div class="muted">Leave by</div><div class="big" style="font-size:22px">4:09</div></div></div>
+        <div class="btn" style="margin-top:6px">Book this · 2 taps</div>
+      </div>
+      <div class="muted" style="font-weight:700">FREE NEAR YOU</div>
+      <div class="card flex"><span><b>Looks Unisex</b><br><span class="muted">5 min away</span></span><span class="sp"></span><b>4:30</b></div>
+      <div class="card flex"><span><b>Royal Salon</b><br><span class="muted">11 min away</span></span><span class="sp"></span><b>4:40</b></div>
+      <div class="card flex"><span class="muted">Previous: Royal · Haircut</span><span class="sp"></span><span class="btn sm ghost">Rebook</span></div>
+      <div class="nav"><b>Home</b><span>Maps</span><span>Bookings</span><span>Account</span></div>
+    </div></div>
+  <div><p class="cap">A2 · Tracker</p>
+    <div class="phone">
+      <div class="top"><span>Your slot</span><span class="muted">#4K7Q</span></div>
+      <div class="card" style="text-align:center;padding:18px">
+        <div class="ring" style="width:130px;height:130px;margin:0 auto;border-width:10px;font-size:26px">11:00</div>
+        <div class="muted" style="margin-top:8px">minutes until you leave</div>
+        <div style="font-weight:700;margin-top:4px">Leave 4:39 · chair 4:50</div>
+      </div>
+      <div class="card muted">Running on time ✓ · we'll tell you if it slips</div>
+      <div class="card flex"><span>Style Point · 8 min drive</span><span class="sp"></span><span class="btn sm ghost">Map</span></div>
+      <div class="btn">I'm here</div>
+      <div class="btn ghost">Cancel</div>
+    </div></div>
+</div></div>
+
+<!-- ===================== B ===================== -->
+<h2><span class="pill">B</span>“Discovery feed” — familiar food-app style</h2>
+<div class="dir"><div class="row">
+  <div class="meta">
+    <h3>Idea</h3>
+    <p>Looks and feels like the delivery apps people already use daily: <b>photo cards, filter chips, offers, ratings</b>. The live time badge sits on every card. Booking opens a full shop page.</p>
+    <h3>UX features</h3>
+    <ul>
+      <li>Service chips up top (Haircut, Beard, Facial, Kids) and a sort (Soonest · Nearest · Rating)</li>
+      <li>Large photo cards with “Free 4:20 · 8 min” badge, price from ₹150, AC/unisex tags</li>
+      <li>Shop page with photo gallery, rate list, then a sticky “Book a time” bar</li>
+      <li>Previous bookings as a horizontal strip of small cards with Rebook</li>
+    </ul>
+    <h3>Best for / risk</h3>
+    <p class="muted">Best for new users and for showing off our own shop photos. Needs good photos for every shop (field work), and it's heavier on data and 4G.</p>
+  </div>
+  <div><p class="cap">B1 · Home</p>
+    <div class="phone">
+      <div class="top"><span>● Kakadeo ▾</span><span>🔔</span></div>
+      <div class="search">🔍 Search salon or service</div>
+      <div><span class="chip on">Haircut</span><span class="chip">Beard</span><span class="chip">Facial</span><span class="chip">Soonest ▾</span></div>
+      <div class="muted" style="font-weight:700">BOOK AGAIN</div>
+      <div class="flex"><div class="card" style="flex:1"><b style="font-size:11px">Style Point</b><div class="muted">Cut+Beard</div><div class="btn sm" style="margin-top:4px">Rebook</div></div><div class="card" style="flex:1"><b style="font-size:11px">Royal</b><div class="muted">Haircut</div><div class="btn sm" style="margin-top:4px">Rebook</div></div></div>
+      <div class="muted" style="font-weight:700">FREE NEAR YOU</div>
+      <div class="card" style="padding:0;overflow:hidden"><div class="img" style="height:80px;border-radius:0;position:relative"><span class="chip on" style="position:absolute;left:6px;bottom:6px">Free 4:20 · 8 min</span></div><div style="padding:7px"><b>Style Point Salon</b> <span class="muted">★4.5 · AC · Unisex</span><div class="muted">Haircut from ₹150</div></div></div>
+      <div class="card" style="padding:0;overflow:hidden"><div class="img" style="height:40px;border-radius:0"></div><div style="padding:7px"><b>Looks Unisex</b> <span class="muted">Free 4:30</span></div></div>
+      <div class="nav"><b>Home</b><span>Maps</span><span>Bookings</span><span>Account</span></div>
+    </div></div>
+  <div><p class="cap">B2 · Shop page</p>
+    <div class="phone" style="padding:0">
+      <div class="img" style="height:150px;border-radius:24px 24px 0 0"></div>
+      <div style="padding:10px;display:flex;flex-direction:column;gap:7px;flex:1">
+        <b style="font-size:15px">Style Point Salon</b>
+        <div class="muted">★4.5 (120) · AC · Unisex · 1.2 km · 8 min</div>
+        <div class="card flex"><span>Next free</span><span class="sp"></span><b>4:20 PM</b></div>
+        <div class="card"><div class="flex"><span>Haircut</span><span class="sp"></span>₹150</div><div class="flex"><span>Beard</span><span class="sp"></span>₹80</div><div class="flex"><span>Facial</span><span class="sp"></span>₹400</div></div>
+        <div class="sp"></div>
+        <div class="btn">Book a time · from 4:20</div>
+      </div>
+    </div></div>
+</div></div>
+
+<!-- ===================== C ===================== -->
+<h2><span class="pill">C</span>“Ask & go” — built around “What would you like done?”</h2>
+<div class="dir"><div class="row">
+  <div class="meta">
+    <h3>Idea</h3>
+    <p>Takes your sketch's prompt literally. Home opens with <b>“What would you like done today?”</b> plus big tappable answers (Haircut, Beard, Haircut + Beard, Facial). One tap returns <b>the single best option</b>, with 2 alternatives. You can also type in Hinglish later (this is where the Stage 2 AI hooks in).</p>
+    <h3>UX features</h3>
+    <ul>
+      <li>Intent tiles first, then a ranked answer: “Best for you: Style Point, chair 4:20, leave 4:09”</li>
+      <li>“Why this?” line: nearest in traffic, shortest wait, you went here last time</li>
+      <li>Previous bookings and free-near-you sit below as secondary sections</li>
+      <li>Typed queries like “kal subah beard” are parsed into the same filters (Stage 2)</li>
+    </ul>
+    <h3>Best for / risk</h3>
+    <p class="muted">Most distinctive and the fastest path to a booking, and it fits the AI roadmap. Risk: hides choice. Some users want to browse, so the Maps tab and a “See all” link matter.</p>
+  </div>
+  <div><p class="cap">C1 · Home</p>
+    <div class="phone">
+      <div class="top"><span>● Kakadeo ▾</span><span>🔔</span></div>
+      <b style="font-size:17px;margin-top:6px">What would you like<br>done today?</b>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <div class="card" style="text-align:center;padding:12px">✂️<br><b>Haircut</b></div>
+        <div class="card" style="text-align:center;padding:12px;outline:2px solid var(--acc)">✂️+🧔<br><b>Cut + Beard</b></div>
+        <div class="card" style="text-align:center;padding:12px">🧔<br><b>Beard</b></div>
+        <div class="card" style="text-align:center;padding:12px">✨<br><b>Facial</b></div>
+      </div>
+      <div class="search">🔍 or type… “kal subah beard”</div>
+      <div class="muted" style="font-weight:700">PREVIOUS</div>
+      <div class="card flex"><span>Style Point · Cut+Beard</span><span class="sp"></span><span class="btn sm ghost">Rebook</span></div>
+      <div class="nav"><b>Home</b><span>Maps</span><span>Bookings</span><span>Account</span></div>
+    </div></div>
+  <div><p class="cap">C2 · Answer</p>
+    <div class="phone">
+      <div class="top"><span>← Cut + Beard</span><span class="muted">35 min · ₹230</span></div>
+      <div class="bubble me">Cut + Beard, as soon as possible</div>
+      <div class="card" style="padding:12px;border:2px solid var(--acc)">
+        <div class="muted">BEST FOR YOU</div>
+        <b>Style Point Salon</b>
+        <div class="flex"><div class="big">4:20</div><div class="sp"></div><div class="muted" style="text-align:right">leave 4:09<br>8 min in traffic</div></div>
+        <div class="muted">Why: shortest time to chair · you went here last time</div>
+        <div class="btn" style="margin-top:6px">Book 4:20</div>
+      </div>
+      <div class="card flex"><span>Looks Unisex · 5 min</span><span class="sp"></span><b>4:30</b></div>
+      <div class="card flex"><span>Royal Salon · 11 min</span><span class="sp"></span><b>4:40</b></div>
+      <div class="muted" style="text-align:center">See all on map →</div>
+    </div></div>
+</div></div>
+
+<!-- ===================== Counter Board ===================== -->
+<h2>Counter Board layouts (tablet landscape; on a phone they stack)</h2>
+<div class="dir"><div class="row">
+  <div>
+    <p class="cap"><span class="pill">X</span>Lane tiles <small>One big tile per barber (current wireframe). Simplest; biggest buttons.</small></p>
+    <div class="tablet">
+      <div class="flex"><b>Style Point</b><span class="sp"></span><span class="btn sm ghost">+ Walk-in</span><span class="btn sm ghost">Cashbook</span></div>
+      <div class="lanes">
+        <div class="lane"><div class="flex"><b>RAJU</b><span class="sp"></span><div class="ring" style="width:40px;height:40px;border-width:5px;font-size:10px">8m</div></div><div class="muted">Rahul · Cut+Beard</div><div class="sp"></div><div class="btn sm ghost">+ Service</div><div class="btn sm">Paid & Done ₹230</div></div>
+        <div class="lane" style="outline:2px solid var(--ok)"><b>VIKASH</b><div class="muted">FREE · next Amit 4:50</div><div class="sp"></div><div class="btn sm">Start next</div></div>
+        <div class="lane" style="opacity:.6"><b>AMAN</b><div class="muted">Break · 12 min</div><div class="sp"></div><div class="btn sm ghost">End break</div></div>
+      </div>
+      <div class="card muted">ARRIVED: Amit (#4K7Q) · <b>Approve</b> · Not here</div>
+    </div>
+    <p class="muted" style="max-width:520px">+ Learnable in a minute, works with wet hands. − You can't see later bookings at a glance.</p>
+  </div>
+
+  <div>
+    <p class="cap"><span class="pill">Y</span>Timeline <small>A row per barber with time running left→right and a "now" line. Calendar-like.</small></p>
+    <div class="tablet">
+      <div class="flex"><b>Style Point</b><span class="muted">&nbsp; 4:00 ─── 5:00 ─── 6:00</span><span class="sp"></span><span class="btn sm ghost">+ Walk-in</span></div>
+      <div class="tl"><b>Raju</b><div class="track"><div class="blk" style="left:2%;width:22%">Rahul ✂️🧔</div><div class="blk n" style="left:40%;width:12%">Sanjay</div><div class="now" style="left:18%"></div></div></div>
+      <div class="tl"><b>Vikash</b><div class="track"><div class="blk n" style="left:28%;width:28%">Amit 4:50</div><div class="now" style="left:18%"></div></div></div>
+      <div class="tl"><b>Aman</b><div class="track"><div class="blk b" style="left:0%;width:20%">break</div><div class="blk n" style="left:55%;width:14%">walk-in?</div><div class="now" style="left:18%"></div></div></div>
+      <div class="sp"></div>
+      <div class="flex"><div class="btn sm">Tap a block → Start / Add / Paid</div><span class="sp"></span><span class="muted">Drag = move booking (later)</span></div>
+    </div>
+    <p class="muted" style="max-width:520px">+ Best overview of delays and gaps; great for owners who plan. − Smaller tap targets; harder for low-tech owners.</p>
+  </div>
+
+  <div>
+    <p class="cap"><span class="pill">Z</span>Queue board <small>Customers move across columns, like a kanban.</small></p>
+    <div class="tablet">
+      <div class="flex"><b>Style Point</b><span class="sp"></span><span class="btn sm ghost">+ Walk-in</span></div>
+      <div class="cols">
+        <div class="col"><h4>COMING (3)</h4><div class="card">4:50 Amit<div class="muted">leaves 4:39</div></div><div class="card">5:00 Sanjay</div></div>
+        <div class="col"><h4>ARRIVED (1)</h4><div class="card">Neha · waiting 2m<div class="btn sm" style="margin-top:4px">Seat → Vikash</div></div></div>
+        <div class="col"><h4>IN CHAIR (1)</h4><div class="card">Rahul · Raju<div class="muted">8 min left</div></div></div>
+        <div class="col"><h4>BILLING (0)</h4><div class="muted">—</div></div>
+      </div>
+    </div>
+    <p class="muted" style="max-width:520px">+ Mirrors the customer's journey, so walk-ins are obvious. − Barber status (break/free) is less visible; needs a barber strip on top.</p>
+  </div>
+</div></div>
+
+<!-- ===================== Compare ===================== -->
+<h2>Quick comparison</h2>
+<table class="cmp">
+  <tr><th></th><th>A · Time-first</th><th>B · Discovery feed</th><th>C · Ask & go</th></tr>
+  <tr><td>Taps to book (repeat user)</td><td><b>2</b></td><td>4–5</td><td>3</td></tr>
+  <tr><td>Taps to book (new user)</td><td>4–5</td><td>4–5</td><td><b>3</b></td></tr>
+  <tr><td>Shows off our USP (time guarantee)</td><td><b>Strongest</b></td><td>Medium (badges)</td><td>Strong</td></tr>
+  <tr><td>Needs good shop photos</td><td>No</td><td><b>Yes, essential</b></td><td>No</td></tr>
+  <tr><td>Data / speed on 4G</td><td>Light</td><td>Heaviest</td><td>Light</td></tr>
+  <tr><td>Fits Stage 2 AI / Hinglish</td><td>Low</td><td>Low</td><td><b>High</b></td></tr>
+  <tr><td>Familiar to Indian users</td><td>Medium</td><td><b>High</b></td><td>Medium</td></tr>
+  <tr><td>Build effort (Stage 1)</td><td>Low</td><td>Medium</td><td>Low–medium</td></tr>
+</table>
+<p class="lead" style="margin-top:10px"><b>My suggestion:</b> customer app <b>C with A's tracker</b> (intent tiles → best answer → countdown tracker), keeping B-style photo cards only on the shop page. Counter Board <b>X (lane tiles)</b> for the pilot, with Y as a toggle later for owners who want the timeline.</p>
+
+<!-- ===================== Features to decide ===================== -->
+<h2>UX features to decide together with the palette</h2>
+<div class="feat">
+  <div class="card"><b>Language</b><div class="muted">English only · Hinglish UI labels · English/हिन्दी toggle. Counter Board in Hindi by default?</div></div>
+  <div class="card"><b>Theme</b><div class="muted">Light only · auto dark mode · Counter Board always high-contrast (bright shops, glare)</div></div>
+  <div class="card"><b>Type & size</b><div class="muted">Base 16 px customer / 18–20 px Counter Board; tap targets ≥ 48 px; numerals tabular for times</div></div>
+  <div class="card"><b>Motion & feedback</b><div class="muted">Haptic on book / leave-now; chime on Counter actions; 5-s Undo snackbar; skeleton loaders vs spinners</div></div>
+  <div class="card"><b>Icons & imagery</b><div class="muted">Line icons vs filled; emoji service tiles vs illustrated icons; our own shop photos only</div></div>
+  <div class="card"><b>Install & offline</b><div class="muted">When to show "Add to home screen" (after first booking?); offline banner on the Counter Board</div></div>
+  <div class="card"><b>Notifications</b><div class="muted">Push permission ask timing (at confirm, not on first open); quiet hours; sound for "leave now"</div></div>
+  <div class="card"><b>Accessibility</b><div class="muted">WCAG AA contrast; never colour-only status (add icons/text); large-text mode</div></div>
+  <div class="card"><b>Brand voice</b><div class="muted">Friendly Hinglish ("Chair ready hai!") vs neutral English; app name + logo</div></div>
+</div>
+</body>
+</html>

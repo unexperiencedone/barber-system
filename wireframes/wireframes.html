@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barber Slot Booking — High-level Wireframes v0.1</title>
+<style>
+  :root{--ink:#222;--mid:#777;--line:#bbb;--fill:#eee;--fill2:#ddd;--accent:#2a7;--amber:#d90;--red:#c44;}
+  *{box-sizing:border-box}
+  body{margin:0;font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:#fafafa;padding:24px}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:16px;margin:32px 0 4px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .lead{color:var(--mid);margin:0 0 8px;max-width:900px}
+  .row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-top:12px}
+  .screen{width:240px}
+  .screen.wide{width:640px}
+  .label{font-weight:600;margin-bottom:6px}
+  .label small{display:block;font-weight:400;color:var(--mid)}
+  .phone{border:2px solid var(--ink);border-radius:22px;height:470px;padding:10px;background:#fff;display:flex;flex-direction:column;gap:7px;overflow:hidden}
+  .tablet{border:2px solid var(--ink);border-radius:14px;height:400px;padding:10px;background:#fff;display:flex;flex-direction:column;gap:8px}
+  .bar{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px;font-weight:600}
+  .box{border:1px dashed var(--line);background:var(--fill);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--mid);text-align:center;padding:6px}
+  .card{border:1px solid var(--line);border-radius:8px;padding:7px;background:#fff}
+  .btn{border:1.5px solid var(--ink);border-radius:8px;padding:7px;text-align:center;font-weight:600;background:#fff}
+  .btn.primary{background:var(--ink);color:#fff}
+  .btn.sm{padding:4px 6px;font-size:11px}
+  .chip{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:2px 8px;margin:2px;font-size:11px;background:#fff}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .pin{position:absolute;font-size:10px;padding:2px 5px;border-radius:8px;color:#fff;font-weight:600}
+  .g{background:var(--accent)} .a{background:var(--amber)} .x{background:#999}
+  .line{height:8px;background:var(--fill2);border-radius:4px}
+  .muted{color:var(--mid);font-size:11px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .lane{border:1.5px solid var(--ink);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:170px}
+  .lane.free{border-color:var(--accent)} .lane.break{border-style:dashed;color:var(--mid)}
+  .tag{font-size:10px;font-weight:700;letter-spacing:.04em}
+  .flow{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre;overflow:auto}
+  .note{background:#fff8e0;border:1px solid #ecd58a;border-radius:6px;padding:6px;font-size:11px}
+  .flex{display:flex;gap:6px;align-items:center} .sp{flex:1}
+  .nav{display:flex;justify-content:space-around;border-top:1px solid var(--line);padding-top:6px;margin-top:auto;font-size:11px;color:var(--mid)}
+  .nav b{color:var(--ink)}
+  .done{background:#eaf7ef;border:1px solid #9fd3b2;border-radius:6px;padding:6px;font-size:11px}
+  table.t{border-collapse:collapse;width:100%;font-size:11px} table.t td,table.t th{border-bottom:1px solid var(--line);padding:3px;text-align:left}
+</style>
+</head>
+<body>
+<h1>Barber Slot Booking PWA — High-level Wireframes (v0.3)</h1>
+<p class="done"><b>v0.3 (30 Nov 2026):</b> slot times moved to the agreed 10-min grid. <b>v0.2:</b> wireframe-review answers applied: Home screen first, any barber only in Stage 1, Google/social login at booking, manual Start next, and day auto-close with hold. See "Decisions" at the bottom.</p>
+<p class="lead">Low-fidelity, Stage 1 scope only (no voice, no QR, no failover). Purpose: agree on screens, what each shows, and the main actions — not on visuals. Grey boxes = content placeholders. IDs (C1, S3…) are referenced in the architecture and formulae docs.</p>
+
+<h2>Flow overview</h2>
+<div class="flow">CUSTOMER:  C1 Home (or C1b Maps tab) ─▶ C2 Shop sheet ─▶ C3 Services ─▶ C4 Slot (2-min hold) ─▶ C5 Login/Confirm ─▶ C6 Booking tracker
+                                                                                                 │  (leave-at, delay alerts)
+                                                                                                 ▼
+                                                                         C7 "I'm here" ─▶ (counter approves) ─▶ C8 Receipt + rating
+SHOP:      S1 Staff login ─▶ S2 Morning duty setup ─▶ S3 Counter Board ◀─▶ S4 Add service / Walk-in sheet
+                                                              │                └▶ S5 Pay & Done (UPI QR)
+                                                              └▶ S6 Day close / Cashbook
+ADMIN:     A1 Shop list ─▶ A2 Onboard shop (one visit, 30–45 min)</div>
+
+<!-- ================= CUSTOMER ================= -->
+<h2>Customer PWA (phone)</h2>
+<div class="row">
+
+  <div class="screen"><div class="label">C1 · Home<small>First screen on opening the app</small></div>
+    <div class="phone">
+      <div class="bar"><span>● Kakadeo, Kanpur ▾</span><span>🔔</span></div>
+      <div style="text-align:center;font-weight:700">App Name</div>
+      <div class="muted" style="text-align:center">What would you like done today?</div>
+      <div class="box" style="height:30px;justify-content:flex-start">🔍 Search shop or service</div>
+      <div class="tag">PREVIOUS BOOKINGS</div>
+      <div class="card flex"><span>Style Point · Cut+Beard</span><span class="sp"></span><span class="btn sm">Rebook</span></div>
+      <div class="card flex"><span>Royal Salon · Haircut</span><span class="sp"></span><span class="btn sm">Rebook</span></div>
+      <div class="tag">CURRENTLY FREE SLOTS NEAR YOU <span class="muted">· travel w/ traffic + wait</span></div>
+      <div class="card flex"><span><b>Style Point</b><br><span class="muted">8 min drive · 1.2 km</span></span><span class="sp"></span><b>4:20 PM</b></div>
+      <div class="card flex"><span><b>Looks Unisex</b><br><span class="muted">5 min · 0.6 km</span></span><span class="sp"></span><b>4:30 PM</b></div>
+      <div class="nav"><b>Home</b><span>Maps</span><span>Bookings</span><span>Account</span></div>
+    </div></div>
+
+  <div class="screen"><div class="label">C1b · Maps tab<small>Same live data as pins</small></div>
+    <div class="phone">
+      <div class="bar"><span>◎ Near you</span><span class="muted">filters</span></div>
+      <div class="flex"><span class="chip on">Haircut</span><span class="chip">Beard</span><span class="chip">Facial</span><span class="chip">Free now</span></div>
+      <div class="box" style="height:250px;position:relative">Google Map (default POIs off)
+        <span class="pin g" style="top:40px;left:30px">Free 4:20</span>
+        <span class="pin a" style="top:110px;left:120px">5:10</span>
+        <span class="pin g" style="top:170px;left:50px">Free now</span>
+        <span class="pin x" style="top:70px;left:150px">Closed</span>
+      </div>
+      <div class="card"><b>Style Point Salon</b> · 600 m · ★4.5<div class="muted">Free at 4:20 PM · Haircut ₹150</div></div>
+      <div class="nav"><span>Home</span><b>Maps</b><span>Bookings</span><span>Account</span></div>
+    </div></div>
+
+  <div class="screen"><div class="label">C2 · Shop sheet<small>Our card, not Google's popup</small></div>
+    <div class="phone">
+      <div class="box" style="height:110px">Our shop photos (swipe)</div>
+      <b>Style Point Salon</b><div class="muted">Unisex · AC · 4 chairs · 600 m · 8 min away</div>
+      <div class="card"><div class="tag">LIVE</div>Next free: <b>4:20 PM</b> · 2 of 3 barbers busy</div>
+      <div class="card"><div class="tag">RATE LIST</div>
+        <table class="t"><tr><td>Haircut</td><td>20 min</td><td>₹150</td></tr><tr><td>Beard</td><td>10 min</td><td>₹80</td></tr><tr><td>Facial</td><td>40 min</td><td>₹400</td></tr></table></div>
+      <div class="box" style="height:40px">Rate-card photo</div>
+      <div class="sp"></div>
+      <div class="flex"><div class="btn" style="flex:1">Directions</div><div class="btn primary" style="flex:2">Book a time</div></div>
+    </div></div>
+
+  <div class="screen"><div class="label">C3 · Choose services<small>Price + total time live</small></div>
+    <div class="phone">
+      <div class="bar"><span>← Services</span><span class="muted">Step 1/3</span></div>
+      <div class="card flex">☑ Haircut<span class="sp"></span>₹150 · 20m</div>
+      <div class="card flex">☑ Beard<span class="sp"></span>₹80 · 10m</div>
+      <div class="card flex">☐ Hair wash<span class="sp"></span>₹60 · 10m</div>
+      <div class="card flex">☐ Facial<span class="sp"></span>₹400 · 40m</div>
+      <div class="card muted">Barber: <b>first available</b> (assigned at the shop)<br><i>Choosing a barber comes in a later upgrade</i></div>
+      <div class="sp"></div>
+      <div class="card flex"><b>₹230</b><span class="sp"></span>~35 min</div>
+      <div class="btn primary">See times</div>
+    </div></div>
+
+  <div class="screen"><div class="label">C4 · Pick a slot<small>10-min grid; tap = 2-min hold</small></div>
+    <div class="phone">
+      <div class="bar"><span>← Pick time</span><span class="muted">Step 2/3</span></div>
+      <div><span class="chip on">Today</span><span class="chip">Tomorrow</span><span class="chip">Sat</span></div>
+      <div class="muted">Soonest</div>
+      <div class="grid2"><div class="btn sm">4:20 PM</div><div class="btn sm">4:30 PM</div><div class="btn sm primary">4:50 PM</div><div class="btn sm">5:10 PM</div></div>
+      <div class="muted">Evening</div>
+      <div class="grid2"><div class="btn sm">6:00 PM</div><div class="btn sm">6:10 PM</div><div class="btn sm">6:40 PM</div><div class="btn sm">7:20 PM</div></div>
+      <div class="sp"></div>
+      <div class="note">Held for you · 1:52 left</div>
+      <div class="card">4:50 PM · any barber · leave home ~4:39 PM</div>
+      <div class="btn primary">Continue</div>
+    </div></div>
+
+  <div class="screen"><div class="label">C5 · Confirm<small>Browsing needs no login; sign in only here</small></div>
+    <div class="phone">
+      <div class="bar"><span>← Confirm</span><span class="muted">Step 3/3</span></div>
+      <div class="card"><b>Style Point Salon</b><div class="muted">Today 4:50 PM · Haircut + Beard · ₹230 · pay at shop</div></div>
+      <div class="muted" style="text-align:center">Sign in to book (slot still held)</div>
+      <div class="btn">G &nbsp;Continue with Google</div>
+      <div class="btn">Other social login</div>
+      <div class="muted" style="text-align:center">Already signed in? This step is skipped.</div>
+      <div class="flex muted">☑ Send me delay alerts (push)</div>
+      <div class="sp"></div>
+      <div class="muted">Free to book. Please cancel if you can't make it.</div>
+      <div class="btn primary">Confirm booking</div>
+    </div></div>
+
+  <div class="screen"><div class="label">C6 · Booking tracker<small>The "time guarantee" screen</small></div>
+    <div class="phone">
+      <div class="bar"><span>Your booking</span><span class="muted">#4K7Q</span></div>
+      <div class="card" style="text-align:center"><div class="tag">LEAVE HOME AT</div><div style="font-size:26px;font-weight:700">4:39 PM</div><div class="muted">8 min travel · slot 4:50 PM</div></div>
+      <div class="note">Update 4:12 PM: running 10 min late. Leave at 4:49 PM, you'll walk straight in.</div>
+      <div class="card"><div class="tag">STATUS</div>● Confirmed → ○ Arrived → ○ In chair → ○ Done</div>
+      <div class="card muted">Style Point Salon · Haircut + Beard · ₹230<br>Barber: assigned at arrival</div>
+      <div class="sp"></div>
+      <div class="flex"><div class="btn" style="flex:1">Directions</div><div class="btn" style="flex:1">Cancel</div></div>
+      <div class="btn primary">I'm here</div>
+    </div></div>
+
+  <div class="screen"><div class="label">C7 · Arrived<small>After "I'm here", counter approves</small></div>
+    <div class="phone">
+      <div class="bar"><span>At the shop</span></div>
+      <div class="card" style="text-align:center"><div class="tag">WAITING FOR COUNTER</div><div class="muted">Show this to the counter if needed</div><div style="font-size:22px;font-weight:700">#4K7Q</div></div>
+      <div class="card" style="text-align:center;border-color:var(--accent)"><div class="tag">CONFIRMED BY SHOP</div><b>Please take Chair 2 · Vikash</b></div>
+      <div class="card muted">In chair since 4:51 PM · est. done 5:25 PM</div>
+      <div class="sp"></div>
+    </div></div>
+
+  <div class="screen"><div class="label">C8 · Receipt + rating</div>
+    <div class="phone">
+      <div class="bar"><span>Thanks!</span></div>
+      <div class="card"><div class="tag">RECEIPT</div><table class="t"><tr><td>Haircut</td><td>₹150</td></tr><tr><td>Beard</td><td>₹80</td></tr><tr><th>Total (UPI)</th><th>₹230</th></tr></table></div>
+      <div class="card" style="text-align:center">Rate your visit<div style="font-size:20px">☆ ☆ ☆ ☆ ☆</div><div class="muted">Seated on time? Yes / No</div></div>
+      <div class="sp"></div>
+      <div class="btn primary">Book next visit</div>
+      <div class="btn">My bookings</div>
+    </div></div>
+</div>
+
+<!-- ================= SHOP ================= -->
+<h2>Shop side (one counter device: phone or tablet)</h2>
+<div class="row">
+
+  <div class="screen"><div class="label">S1 · Staff login<small>Phone OTP → shop picked from membership</small></div>
+    <div class="phone">
+      <div class="bar"><span>Shop login</span></div>
+      <div class="box" style="height:34px">+91 Phone</div><div class="box" style="height:34px">OTP</div>
+      <div class="muted">You have access to:</div>
+      <div class="card flex">Style Point Salon<span class="sp"></span><span class="chip">Owner</span></div>
+      <div class="sp"></div><div class="btn primary">Open Counter Board</div>
+    </div></div>
+
+  <div class="screen"><div class="label">S2 · Morning duty setup<small>Lanes = min(barbers, chairs)</small></div>
+    <div class="phone">
+      <div class="bar"><span>Who is in today?</span></div>
+      <div class="card flex">Raju<span class="sp"></span><span class="chip on">On duty</span></div>
+      <div class="card flex">Vikash<span class="sp"></span><span class="chip on">On duty</span></div>
+      <div class="card flex">Aman<span class="sp"></span><span class="chip">From 2 PM</span></div>
+      <div class="card flex muted">Sohan<span class="sp"></span><span class="chip">Off</span></div>
+      <div class="card"><b>Chairs usable:</b> 4 ▾<div class="muted">Working lanes now: 2 · from 2 PM: 3</div></div>
+      <div class="sp"></div><div class="btn primary">Start day</div>
+    </div></div>
+
+  <div class="screen wide"><div class="label">S3 · Counter Board<small>Tablet landscape (shown). On a phone held upright, lanes stack vertically. "Start next" is always a manual tap.</small></div>
+    <div class="tablet">
+      <div class="bar"><span>COUNTER BOARD · Style Point</span><span class="flex"><span class="btn sm">+ Walk-in</span><span class="btn sm">Cashbook</span><span class="muted">● live · 4:31 PM</span></span></div>
+      <div class="grid3">
+        <div class="lane"><div class="flex"><b>RAJU</b><span class="sp"></span><span class="tag">IN CHAIR</span></div>
+          <div>Rahul · Haircut + Beard</div><div style="font-size:20px;font-weight:700">8 min left</div>
+          <div class="btn sm">+ Add service</div><div class="btn sm">Chair free (bill pending)</div><div class="btn sm primary">Paid &amp; Done ₹230</div></div>
+        <div class="lane free"><div class="flex"><b>VIKASH</b><span class="sp"></span><span class="tag" style="color:var(--accent)">FREE</span></div>
+          <div class="muted">Next: Amit 4:50</div><div class="sp"></div>
+          <div class="btn sm">Start next</div><div class="btn sm">Break ▾ 10/15/30</div></div>
+        <div class="lane break"><div class="flex"><b>AMAN</b><span class="sp"></span><span class="tag">BREAK</span></div>
+          <div>back in 12 min</div><div class="sp"></div><div class="btn sm">End break</div></div>
+      </div>
+      <div class="card flex"><span class="tag">ARRIVED</span>&nbsp; Amit (#4K7Q · 4:50 Haircut) says he's here<span class="sp"></span><span class="btn sm primary">Approve → Chair 2</span><span class="btn sm">Not here</span></div>
+      <div class="card flex"><span class="tag">NEXT UP</span>&nbsp; 4:50 Amit · Haircut+Beard · any &nbsp;|&nbsp; 5:00 Sanjay · Beard · Raju &nbsp;|&nbsp; 5:10 walk-in slot</div>
+      <div class="note">Undo last action (5s) · "Is Rahul still in Raju's chair?" chime appears here after 3 auto-extensions</div>
+    </div></div>
+
+  <div class="screen"><div class="label">S4 · Add service / Walk-in<small>Shows impact before saving</small></div>
+    <div class="phone">
+      <div class="bar"><span>Add to Raju · Rahul</span></div>
+      <div class="grid2"><div class="btn">Beard<br><span class="muted">+10m ₹80</span></div><div class="btn">Wash<br><span class="muted">+10m ₹60</span></div><div class="btn">Massage<br><span class="muted">+15m ₹100</span></div><div class="btn">Colour<br><span class="muted">+30m ₹300</span></div></div>
+      <div class="note">Impact: Sanjay 5:00 PM moves to 5:10 PM (he'll be told to leave later)</div>
+      <div class="sp"></div><div class="btn primary">Add · new total ₹310</div>
+      <div class="muted" style="text-align:center">Walk-in uses the same sheet: pick services → pick barber or "first free"</div>
+    </div></div>
+
+  <div class="screen"><div class="label">S5 · Pay &amp; Done<small>Payment = completion signal</small></div>
+    <div class="phone">
+      <div class="bar"><span>Bill · Rahul</span><span class="muted">Raju</span></div>
+      <table class="t"><tr><td>Haircut</td><td>₹150</td></tr><tr><td>Beard</td><td>₹80</td></tr><tr><th>Total</th><th>₹230</th></tr></table>
+      <div class="box" style="height:150px">UPI QR for exact ₹230<br>(shop UPI ID)</div>
+      <div class="grid2"><div class="btn primary">Paid UPI</div><div class="btn primary">Paid Cash</div></div>
+      <div class="muted" style="text-align:center">Frees Raju · sends receipt + rating link</div>
+    </div></div>
+
+  <div class="screen"><div class="label">S6 · Day close / Cashbook<small>The owner's reason to use the app</small></div>
+    <div class="phone">
+      <div class="bar"><span>Today · 30 Nov</span></div>
+      <div class="grid2"><div class="card"><div class="tag">TOTAL</div><b>₹6,420</b></div><div class="card"><div class="tag">SERVICES</div><b>34</b></div><div class="card"><div class="tag">UPI</div>₹4,100</div><div class="card"><div class="tag">CASH</div>₹2,320</div></div>
+      <table class="t"><tr><th>Barber</th><th>Svc</th><th>₹</th></tr><tr><td>Raju</td><td>14</td><td>2,780</td></tr><tr><td>Vikash</td><td>12</td><td>2,310</td></tr><tr><td>Aman</td><td>8</td><td>1,330</td></tr></table>
+      <div class="muted">App bookings 11 · Walk-ins 23 · On-time 9/11 · Unpaid flagged 1</div>
+      <div class="note">Auto-closes after closing time once all chairs are free and nobody is in line. Waits while a customer is active.</div>
+      <div class="sp"></div><div class="flex"><div class="btn" style="flex:1">Keep day open</div><div class="btn primary" style="flex:1">Close day</div></div>
+    </div></div>
+</div>
+
+<!-- ================= ADMIN ================= -->
+<h2>Admin (laptop)</h2>
+<div class="row">
+  <div class="screen wide"><div class="label">A2 · Onboard a shop<small>Filled by the field person during the visit (playbook 3.1)</small></div>
+    <div class="tablet" style="height:330px">
+      <div class="bar"><span>New shop</span><span class="muted">Draft · auto-saved</span></div>
+      <div class="grid2">
+        <div class="card"><div class="tag">1 · BASICS</div><div class="line"></div><br><div class="line"></div><br><div class="box" style="height:60px">Drop pin on shop door</div></div>
+        <div class="card"><div class="tag">2 · CAPACITY</div>Chairs [4] · Wash basin [1] · Facial room [1]<br><div class="tag" style="margin-top:6px">3 · BARBERS + SKILLS</div>Raju ☑cut ☑beard ☑colour<br>Vikash ☑cut ☑beard</div>
+        <div class="card"><div class="tag">4 · SERVICES</div><table class="t"><tr><th>Name</th><th>₹</th><th>min</th><th>buffer</th></tr><tr><td>Haircut</td><td>150</td><td>20</td><td>5</td></tr><tr><td>Beard</td><td>80</td><td>10</td><td>5</td></tr></table></div>
+        <div class="card"><div class="tag">5 · MONEY + MEDIA</div>UPI ID · Open hours<br><div class="box" style="height:40px">3–5 photos + rate card</div><div class="btn sm primary" style="margin-top:6px">Publish shop</div></div>
+      </div>
+    </div></div>
+</div>
+
+<h2>Decisions from wireframe review (30 Nov 2026)</h2>
+<ol>
+  <li><b>C1:</b> neither map nor list first. The <b>Home</b> screen comes first: location, bell, app name, "What would you like done?", search, previous bookings with Rebook, free slots near you ranked by travel (with traffic) + wait. Bottom nav: Home · Maps · Bookings · Account.</li>
+  <li><b>C3:</b> choosing a specific barber will be built later; Stage 1 is <b>any barber only</b>.</li>
+  <li><b>C5:</b> browse freely; ask for <b>Google / social login only when booking</b>.</li>
+  <li><b>S3:</b> tablet landscape, phone portrait.</li>
+  <li><b>S3:</b> "Start next" stays <b>manual</b>; iterate from pilot data.</li>
+  <li><b>S6:</b> <b>auto-close</b> once all chairs are free and nobody is in line; <b>hold</b> if the owner says so or a customer is still active.</li>
+</ol>
+</body>
+</html>
