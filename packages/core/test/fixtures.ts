@@ -113,7 +113,7 @@ export function shopState(o: Partial<Omit<ShopState, 'barbers'>> & { barbers?: s
       open: [{ start: at('09:00'), end: at('21:00') }],
     },
     services: Object.values(services),
-    barbers: names.map((id) => ({ id, name: id, speedFactor: 1, skills: ALL })),
+    barbers: names.map((id, i) => ({ id, name: id, chairNo: i + 1, speedFactor: 1, skills: ALL })),
     duty: names.map((id) => onDuty(id)),
     bookings: [],
     holds: [],

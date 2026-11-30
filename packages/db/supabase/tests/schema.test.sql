@@ -1,7 +1,7 @@
 -- Database tests (pgTAP), run with `pnpm db:test`. Each test runs in a transaction that is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(13);
 
 -- ---------------------------------------------------------------- the no-double-booking rule (§3.2)
 \set raju '\'22222222-0000-0000-0000-000000000001\''
@@ -44,6 +44,9 @@ select lives_ok(
 -- ---------------------------------------------------------------- schema basics
 select col_type_is('public', 'services', 'price_paise', 'integer', 'money is integer paise');
 select has_index('public', 'shops', 'shops_geo_gix', 'GIST index on shops.geo');
+select throws_ok(
+  $$ insert into public.barbers (shop_id, name, chair_no) values ('11111111-0000-0000-0000-000000000001', 'Extra', 1) $$,
+  '23505', null, 'two active barbers cannot have the same chair (M0-D)');
 select is((select count(*)::int from public.shops), 3, 'seed: three demo shops');
 
 -- ---------------------------------------------------------------- RLS (§6)

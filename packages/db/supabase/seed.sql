@@ -90,9 +90,10 @@ begin
     (r_cut, royal, 'Haircut', 10000, 20, 5, null, 1),
     (r_beard, royal, 'Beard', 6000, 10, 5, null, 2);
 
-  insert into public.barbers (id, shop_id, name) values
-    (raju, style, 'Raju'), (vikash, style, 'Vikash'), (aman, style, 'Aman'),
-    (imran, looks, 'Imran'), (sonu, looks, 'Sonu'), (deepak, royal, 'Deepak');
+  -- chair_no = the barber's own chair; Style Point's chair 4 has no fixed barber.
+  insert into public.barbers (id, shop_id, name, chair_no) values
+    (raju, style, 'Raju', 1), (vikash, style, 'Vikash', 2), (aman, style, 'Aman', 3),
+    (imran, looks, 'Imran', 1), (sonu, looks, 'Sonu', 2), (deepak, royal, 'Deepak', 1);
 
   insert into public.barber_skills (barber_id, service_id) values
     (raju, s_cut), (raju, s_beard), (raju, s_wash), (raju, s_facial),

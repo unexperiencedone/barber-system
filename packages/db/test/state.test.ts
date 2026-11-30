@@ -22,7 +22,7 @@ const raw = {
   },
   stations: { wash: 1 },
   services: [],
-  barbers: [{ id: 'b1', name: 'Raju', speedFactor: '1.10', skills: [] }],
+  barbers: [{ id: 'b1', name: 'Raju', chairNo: 1, speedFactor: '1.10', skills: [] }],
   duty: [{ barberId: 'b1', status: 'on_duty', startsAt: '2026-12-01T03:30:00Z', endsAt: null }],
   bookings: [
     {

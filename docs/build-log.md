@@ -100,3 +100,9 @@ Decisions are explained in full in `decisions.md`; this log says *when* and *whe
   run on GitHub; every step passes locally.
 - turbo: `PORT` and `WORKER_TICK_MS` pass through to `pnpm dev` (strict env mode dropped them).
 - decisions.md T7–T16 and the decision tree updated for the db, web and worker choices.
+
+### Step 8 · Product follow-ups (M0-D … M0-H)
+- `barbers.chair_no` (unique per shop among active barbers) → `shop_day_state` orders by it → core `counterView` sorts
+  lanes by chair (no fixed chair = last). Tiles read "Chair N · Name". Seed: Raju 1, Vikash 2, Aman 3. pgTAP 13/13.
+- Opening hours owner-only (T8 now agreed), name stays the `AppName` token, English first; recorded in decisions §5.
+- M0-F (dashboards per role) recorded with a draft privilege list; not built until the open questions are answered.

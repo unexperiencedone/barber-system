@@ -10,8 +10,12 @@ import { currentSession, effectiveStart, freeFrom, queueOf } from './lane';
 import { predictShop } from './predict';
 import type { Slot } from './slots';
 import { toMinutes, type Instant } from './time';
-import type { Booking, ShopState } from './types';
+import type { Barber, Booking, ShopState } from './types';
 import { watchdogTick } from './watchdog';
+
+/** Counter lanes in chair order: chair 1 first; barbers without a fixed chair last, by name (M0-D). */
+const byChair = (a: Barber, b: Barber) =>
+  (a.chairNo ?? Infinity) - (b.chairNo ?? Infinity) || a.name.localeCompare(b.name);
 
 const minsUntil = (t: Instant, now: Instant) => Math.max(0, Math.ceil(toMinutes(t - now)));
 const serviceNames = (state: ShopState, b: Booking) =>
@@ -65,6 +69,7 @@ export type LaneStatus = 'in_chair' | 'free' | 'break' | 'off';
 export interface LaneView {
   barberId: string;
   name: string;
+  chairNo: number | null;
   status: LaneStatus;
   session: null | {
     bookingId: string;
@@ -107,7 +112,7 @@ export function counterView(state: ShopState, now: Instant, p: Params = defaultP
   const { predictions, state: s } = predictShop(state, now, p);
   const startOf = (id: string) => predictions.find((x) => x.bookingId === id)?.start ?? Infinity;
 
-  const lanes = s.barbers.map((barber): LaneView => {
+  const lanes = [...s.barbers].sort(byChair).map((barber): LaneView => {
     const session = currentSession(s, barber.id);
     const brk = s.duty.find(
       (d) =>
@@ -121,6 +126,7 @@ export function counterView(state: ShopState, now: Instant, p: Params = defaultP
     return {
       barberId: barber.id,
       name: barber.name,
+      chairNo: barber.chairNo,
       status: session ? 'in_chair' : onDuty ? 'free' : brk?.status === 'break' ? 'break' : 'off',
       session: session
         ? {

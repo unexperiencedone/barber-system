@@ -22,7 +22,10 @@ export function LaneTile({ lane, timeZone }: { lane: LaneView; timeZone: string 
   return (
     <Card className="flex flex-col gap-3">
       <header className="flex items-center justify-between">
-        <h2 className="text-lg font-bold">{lane.name}</h2>
+        <h2 className="text-lg font-bold">
+          {lane.chairNo !== null && <span className="text-text-muted">Chair {lane.chairNo} · </span>}
+          {lane.name}
+        </h2>
         <StatusBadge tone={TONE[lane.status]}>
           {LABEL[lane.status]}
           {lane.backInMin !== null && ` · ${copy.lane.backIn(lane.backInMin)}`}

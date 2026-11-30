@@ -1,7 +1,7 @@
 # Decision tree
 
 How every feature and decision descends from the product promise. Each node has an ID from `decisions.md`
-(D = architecture, M0 = Milestone 0 review, B = build default, T = technical) or a section in `02-formulae.md` (§).
+(D = architecture, M0 = Milestone 0 review and follow-ups, B = build default, T = technical) or a section in `02-formulae.md` (§).
 **Update this file in the same commit as any new decision.**
 
 Legend: `[agreed]` signed off · `[default]` chosen by the build · `[provisional]` expected to change after pilot testing.
@@ -83,6 +83,9 @@ flowchart TD
   UI --> HERO
   UI --> TRACKER
   UI --> LANES["Counter Board X: lane tile per barber"]
+  LANES --> QD["M0-D Lanes in chair order"]
+  UI --> QG["M0-G Name = token AppName"]
+  UI --> QH["M0-H English first"]
   UI --> UNDEC["Undecided settings: language, dark mode,<br/>haptics/chimes, app name"]
 
   %% ---- Infra
@@ -95,6 +98,10 @@ flowchart TD
   D3 --> T7["T7 Masking RPC shop_day_state for signed-out browsing"]
   T7 --> NEAR
   D3 --> T8["T8 Shop row editable by owner only (UPI id)"]
+  T8 --> QE["M0-E Opening hours: owner only"]
+  D3 --> QF["M0-F Dashboards per role + privilege list [draft]"]
+  QF --> LANES
+  D8 --> T17["T17 Migrations edited in place until first deploy"]
   D3 --> T10["T10 Dev-only demo sign-in"]
   D3 --> T11["T11 Seed builds a live day around seed time"]
   D2 --> T15["T15 Process open shops + 60 min after close"]
@@ -156,15 +163,21 @@ Product promise: tell the customer when to leave, and seat them on time
 │   │   ├── /dev/tokens check page
 │   │   └── T14 Manifest, theme-color, icon read tokens.css   [default]
 │   ├── Home hero, Tracker ring, Lane tiles
-│   └── Undecided settings: language, dark mode, haptics, name [default]
+│   │   └── M0-D Lanes in chair order                         [agreed]
+│   ├── M0-G Name = token AppName                             [agreed]
+│   ├── M0-H English first                                    [agreed]
+│   └── Undecided settings: dark mode, haptics/chimes         [default]
 └── Infrastructure
     ├── D8 pnpm + Turborepo ── T1 pnpm 10, TS 6               [agreed / default]
-    │   └── T12 One root .env, Supabase CLI 3                 [default]
+    │   ├── T12 One root .env, Supabase CLI 3                 [default]
+    │   └── T17 Migrations edited in place until first deploy [default]
     ├── D2 60-s worker ──► Watchdog, Predict, Late move, Day close [agreed]
     │   └── T15 Open shops + 60 min after close ──► §9.1      [default]
     ├── D3 Auth: browse free, Google at booking, staff OTP    [agreed]
     │   ├── T7 Masking RPC for signed-out browsing ──► §3.5   [default]
-    │   ├── T8 Shop row owner-only (UPI id)                   [default]
+    │   ├── T8 Shop row owner-only (UPI id)                   [agreed]
+    │   │   └── M0-E Opening hours: owner only                [agreed]
+    │   ├── M0-F Dashboards per role + privilege list ──► Lanes [draft]
     │   ├── T10 Dev-only demo sign-in                         [default]
     │   └── T11 Seed builds a live day around seed time       [default]
     └── T4 Redis in M2, HoldStore interface now               [default] ──► §3 slots (holds)

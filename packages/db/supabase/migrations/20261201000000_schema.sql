@@ -54,11 +54,14 @@ create table public.barbers (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops (id) on delete cascade,
   name text not null,
+  -- The barber's own chair: Counter Board lanes are shown in this order (M0-D). Null = no fixed chair (shown last).
+  chair_no smallint check (chair_no >= 1),
   speed_factor numeric(3, 2) not null default 1.0 check (speed_factor between 0.75 and 1.30),
   speed_samples int not null default 0,
   is_active boolean not null default true
 );
 create index barbers_shop_idx on public.barbers (shop_id);
+create unique index barbers_chair_uniq on public.barbers (shop_id, chair_no) where is_active and chair_no is not null;
 
 create table public.memberships (
   id uuid primary key default gen_random_uuid(),

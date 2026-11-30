@@ -178,8 +178,8 @@ language sql stable security definer set search_path = '' as $$
       from public.services sv where sv.shop_id = s.id and sv.is_active), '[]'),
     'barbers', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'id', b.id, 'name', b.name, 'speedFactor', b.speed_factor,
-        'skills', coalesce((select jsonb_agg(k.service_id) from public.barber_skills k where k.barber_id = b.id), '[]')) order by b.name)
+        'id', b.id, 'name', b.name, 'chairNo', b.chair_no, 'speedFactor', b.speed_factor,
+        'skills', coalesce((select jsonb_agg(k.service_id) from public.barber_skills k where k.barber_id = b.id), '[]')) order by b.chair_no nulls last, b.name)
       from public.barbers b where b.shop_id = s.id and b.is_active), '[]'),
     'duty', coalesce((
       select jsonb_agg(jsonb_build_object(

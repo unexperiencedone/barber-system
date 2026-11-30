@@ -56,6 +56,7 @@ export type Database = {
       };
       barbers: {
         Row: {
+          chair_no: number | null;
           id: string;
           is_active: boolean;
           name: string;
@@ -65,6 +66,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          chair_no?: number | null;
           id?: string;
           is_active?: boolean;
           name: string;
@@ -73,6 +75,7 @@ export type Database = {
           speed_samples?: number;
         };
         Update: {
+          chair_no?: number | null;
           id?: string;
           is_active?: boolean;
           name?: string;

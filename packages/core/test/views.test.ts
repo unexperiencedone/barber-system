@@ -81,6 +81,19 @@ describe('counterView (X lane tiles)', () => {
     expect(v.upcoming.map((u) => [u.customerName, u.barberName])).toEqual([['Amit', 'vikash']]);
   });
 
+  it('lanes follow chair order; barbers without a fixed chair come last, by name', () => {
+    const base = shopState({ barbers: ['raju', 'vikash', 'aman', 'sohan', 'imran'] });
+    const chairs: Record<string, number | null> = { raju: 3, vikash: 1, aman: null, sohan: 2, imran: null };
+    const s = { ...base, barbers: base.barbers.map((b) => ({ ...b, chairNo: chairs[b.id]! })) };
+    expect(counterView(s, at('16:00')).lanes.map((l) => [l.name, l.chairNo])).toEqual([
+      ['vikash', 1],
+      ['sohan', 2],
+      ['raju', 3],
+      ['aman', null],
+      ['imran', null],
+    ]);
+  });
+
   it('check-in requests, billing pending and the watchdog chime', () => {
     const asked = {
       ...booking({ barberId: 'raju', start: '16:50', min: 25 }),

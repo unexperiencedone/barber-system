@@ -20,6 +20,8 @@ export interface Service {
 export interface Barber {
   id: string;
   name: string;
+  /** The barber's own chair; Counter Board lanes follow it (M0-D). Null = no fixed chair. */
+  chairNo: number | null;
   speedFactor: number; // s_b, 1.0 in Stage 1
   skills: string[]; // service ids
 }

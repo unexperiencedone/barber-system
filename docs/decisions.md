@@ -240,7 +240,54 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
   That gives the same Undo for all commands, with no inverse command written by hand for each one.
 - **Status:** default.
 
-## 5. Technical decisions (Milestone 0)
+## 5. Product decisions after the Milestone 0 build (1 Dec 2026)
+
+### M0-D · Counter Board lanes are in chair order
+- **What:** Each barber has an own chair (`barbers.chair_no`, unique per shop among active barbers). Lanes show chair 1 first,
+  then 2, 3…; a barber with no fixed chair comes last (by name). Each tile is labelled "Chair N · Name".
+- **Why:** Staff glance from the screen to the room. If the tiles match the chairs left to right, nobody has to read names.
+- **Example:** Style Point: Chair 1 · Raju, Chair 2 · Vikash, Chair 3 · Aman (chair 4 has no fixed barber).
+- **Open:** a barber sitting at a different chair for one day is not modelled; add a per-day override only if shops need it.
+- **Where:** `core/src/views.ts` (`byChair`), `barbers.chair_no`, `shop_day_state` (ordered by chair); pgTAP checks uniqueness.
+- **Status:** agreed.
+
+### M0-E · Opening hours are edited by the owner only
+- **What:** Only the owner (and super admin) can change opening hours, along with prices, staff and the UPI id.
+- **Why:** Hours drive every slot customers see, so one accountable person sets them.
+- **Where:** `shops_owner_update` policy (T8).
+- **Status:** agreed.
+
+### M0-F · Separate dashboards per role, with a privilege list
+- **What:** Each role gets its own dashboard: **Owner** (whole shop), **Barber** (own lane and day) and **Super admin** (all shops,
+  onboarding). What each role may do is one written list (below), enforced twice: RLS in the database, and the same list
+  in core so screens only show what a role can do.
+- **Why:** A barber's phone and the owner's phone need different screens, and the rules must not drift between UI and database.
+- **Draft privilege list (for review, see the open questions in the chat):**
+
+  | Privilege | Super admin | Owner | Manager | Barber | Customer |
+  | --- | --- | --- | --- | --- | --- |
+  | See the Counter Board | ✓ | ✓ | ✓ | ✓ | – |
+  | Start next / Paid & Done / + Service | ✓ | any lane | any lane | own lane only? | – |
+  | Walk-in, approve "I'm here" | ✓ | ✓ | ✓ | ? | – |
+  | Own break / duty | ✓ | everyone's | everyone's | own | – |
+  | Cashbook | ✓ | whole shop | whole shop? | own earnings only? | – |
+  | Close the day | ✓ | ✓ | ? | – | – |
+  | Prices, services, staff, UPI id, opening hours | ✓ | ✓ | – | – | – |
+  | Onboard / suspend shops | ✓ | – | – | – | – |
+  | Book, track, cancel own bookings | – | – | – | – | ✓ |
+
+- **Status:** decided (separate dashboards); the list is a **draft** until the open questions are answered.
+
+### M0-G · The product name is a placeholder token
+- **What:** The name is `NEXT_PUBLIC_APP_NAME` (default `AppName`), read only through `settings.appName`. Branding comes later.
+- **Why:** Renaming must be a one-value change, like the palette.
+- **Status:** agreed.
+
+### M0-H · English first; other languages later
+- **What:** All text is English, kept in `apps/web/lib/copy.ts`. Hinglish and हिन्दी come after Stage 1 and are added there.
+- **Status:** agreed.
+
+## 6. Technical decisions (Milestone 0)
 
 ### T1 · Packages and runtimes are pinned
 - **What:** pnpm **10.x** (pinned via `packageManager`), TypeScript **6.0.x**, Node 22.
@@ -303,8 +350,8 @@ Not added on purpose: zod (core validates commands by hand), a date library (T2)
 ### T8 · Only the owner (or super admin) can edit a shop's row
 - **What:** `shops` updates are owner-only; managers can't change shop details in Stage 1.
 - **Why:** The row holds the UPI id, which §6 makes owner-only, and Postgres RLS can't restrict single columns for update.
-- **Revisit:** if managers need to change opening hours, move hours into their own table with manager write access.
-- **Status:** default.
+- **Confirmed by M0-E:** opening hours are owner-only too, so nothing in the row needs manager write access.
+- **Status:** agreed.
 
 ### T9 · Realtime channels are public in Stage 1 and carry ids only
 - **What:** `shop:{id}` and `booking:{id}` Broadcast channels need no auth. Events carry ids and a timestamp, never names or
@@ -357,5 +404,11 @@ Not added on purpose: zod (core validates commands by hand), a date library (T2)
 - **What:** In M0, core's `execute` returns `Change[]` + `BookingEvent`s, but nothing writes them to Postgres yet. M1 adds one
   server action that applies the changes in a transaction and publishes the live event.
 - **Why:** M0's scope is "screens render seeded data". Writing commands needs the Counter Board interactions designed in M1.
+- **Status:** default.
+
+### T17 · Migrations are edited in place until the first deploy
+- **What:** While no database outside local development exists, schema changes edit the two M0 migration files instead of adding
+  new ones. From the first shared or production database onwards, every change is a new migration.
+- **Why:** Keeps the schema readable as one file during design. Nothing is lost: `pnpm db:reset` rebuilds local data from the seed.
 - **Status:** default.
 

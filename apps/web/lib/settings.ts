@@ -6,8 +6,8 @@ export type Language = 'en' | 'hinglish' | 'hi';
 export type Theme = 'light' | 'dark' | 'system';
 
 export const settings = {
-  appName: process.env.NEXT_PUBLIC_APP_NAME || 'AppName',
-  language: 'en' as Language, // Hinglish / हिन्दी copy arrives in M1 (lib/copy.ts)
+  appName: process.env.NEXT_PUBLIC_APP_NAME || 'AppName', // placeholder until branding (M0-G)
+  language: 'en' as Language, // English first; Hinglish / हिन्दी after Stage 1 (M0-H, lib/copy.ts)
   theme: 'light' as Theme, // tokens.css has no dark variant yet
   haptics: true, // "leave now" and booking confirmation
   chimes: true, // Counter Board actions and the watchdog question
