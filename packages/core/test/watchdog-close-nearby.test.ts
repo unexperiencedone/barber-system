@@ -106,6 +106,11 @@ describe('free near you (§3.5)', () => {
     expect(hhmm(r[0]!.leaveBy)).toBe('16:09');
   });
 
+  it('wait and score are whole minutes, rounded up, when now is mid-minute', () => {
+    const r = rankNearby([shop('near', 8, '16:20')], now + 5_500);
+    expect([r[0]!.score, r[0]!.waitMin]).toEqual([20, 9]); // 19.9 → 20, 8.9 → 9
+  });
+
   it('filters by radius, drops shops with no slot, keeps top 5, tie-breaks travel then rating', () => {
     const shops = [
       shop('out', 2, '16:00', 3.5),

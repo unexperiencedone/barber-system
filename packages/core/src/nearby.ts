@@ -1,6 +1,6 @@
 /** "Currently free slots near you" and the Home hero card (formulae §3.5). */
 import { defaultParams, type Params } from './config';
-import { minutes, toMinutes, type Instant } from './time';
+import { ceilStep, minutes, toMinutes, type Instant } from './time';
 
 export interface NearbyShop {
   shopId: string;
@@ -38,8 +38,9 @@ export function rankNearby(shops: NearbyShop[], now: Instant, p: Params = defaul
         travelMin: s.travelMin,
         arriveAt,
         seatAt,
-        waitMin: toMinutes(seatAt - arriveAt),
-        score: toMinutes(seatAt - now),
+        // whole minutes, rounded up: "now" is rarely on a minute boundary
+        waitMin: ceilStep(toMinutes(seatAt - arriveAt), 1),
+        score: ceilStep(toMinutes(seatAt - now), 1),
         leaveBy: seatAt - minutes(s.travelMin + p.leaveMarginMin),
         rating: s.rating ?? 0,
       };
