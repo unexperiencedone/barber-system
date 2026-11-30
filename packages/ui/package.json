@@ -1,0 +1,33 @@
+{
+  "name": "@barber/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Design tokens (tokens.css, the only file with raw colours) and shared shadcn-style components.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./tokens.css",
+    "./tokens": "./src/tokens.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "check:contrast": "vitest run test/contrast.test.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.84.0",
+    "radix-ui": "1.8.1",
+    "tailwind-merge": "3.7.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "19.3.3",
+    "react": "19.3.1",
+    "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  }
+}

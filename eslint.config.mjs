@@ -25,6 +25,8 @@ export default tseslint.config(
     },
   },
   { files: ['packages/core/src/**/*.ts'], rules: { 'local/no-wall-clock': 'error' } },
+  // The colour tooling's own tests need literal colours (same exception as scripts/check-hex.mjs).
+  { files: ['packages/ui/test/contrast.test.ts'], rules: { 'local/no-raw-colour': 'off' } },
   {
     files: ['**/*.mjs', '**/*.cjs'],
     languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly' } },

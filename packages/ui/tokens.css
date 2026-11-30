@@ -1,0 +1,96 @@
+/*
+ * DESIGN TOKENS: the ONLY file in the repo allowed to contain raw colour values (decision T5).
+ * Swapping the palette = editing section 1 of this file. Everything else references these names.
+ * Check a swap at /dev/tokens; `pnpm check:contrast` fails if any text/background pair drops below 4.5:1.
+ *
+ * Current palette: "3 · Barber Pole" (PROVISIONAL, wireframes/ui-palettes.html). Expected to change after shop testing.
+ * Import after Tailwind:  @import 'tailwindcss';  @import '@barber/ui/tokens.css';
+ */
+
+/* ---------------------------------------------------------------- 1. Semantic palette (edit values here) */
+@theme {
+  --color-*: initial; /* no Tailwind default palette: only these tokens exist */
+
+  --color-bg: #ffffff;
+  --color-surface: #f5f6fa;
+  --color-text: #1b1b1f;
+  --color-text-muted: #62646e;
+  --color-border: #e1e3ea;
+
+  /* navigation, tiles, secondary buttons */
+  --color-primary: #1b4f9c;
+  --color-on-primary: #ffffff;
+
+  /* Book, Paid & Done, Start next, countdown ring */
+  --color-action: #d7263d;
+  --color-on-action: #ffffff;
+
+  /* status: always shown with text or an icon, never colour alone */
+  --color-ok: #1e7a46;
+  --color-ok-bg: #e3f3ea;
+  --color-warn: #8a5a00;
+  --color-warn-bg: #fdf0d2;
+  --color-late: #9f1239;
+  --color-late-bg: #fce7ee;
+  --color-neutral-badge: var(--color-text-muted); /* break / off */
+  --color-neutral-badge-bg: var(--color-border);
+
+  /* ---------------------------------------------------------------- non-colour tokens */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-sheet: 0 -4px 14px rgb(0 0 0 / 0.08);
+  --spacing-tap: 48px; /* customer tap target minimum (min-h-tap / min-w-tap) */
+  --spacing-tap-counter: 56px; /* Counter Board tap target minimum */
+}
+
+/*
+ * Counter Board surface. Uses the same light tokens for now; a high-contrast dark variant goes here later.
+ * [data-surface='counter'] { --color-bg: …; --color-surface: …; }
+ */
+
+/* ---------------------------------------------------------------- 2. shadcn/ui mapping (names shadcn components use) */
+@theme inline {
+  --color-background: var(--color-bg);
+  --color-foreground: var(--color-text);
+  --color-card: var(--color-bg);
+  --color-card-foreground: var(--color-text);
+  --color-popover: var(--color-bg);
+  --color-popover-foreground: var(--color-text);
+  --color-muted: var(--color-surface);
+  --color-muted-foreground: var(--color-text-muted);
+  --color-accent: var(--color-surface);
+  --color-accent-foreground: var(--color-text);
+  --color-secondary: var(--color-surface);
+  --color-secondary-foreground: var(--color-primary);
+  --color-primary-foreground: var(--color-on-primary);
+  --color-destructive: var(--color-late);
+  --color-input: var(--color-border);
+  --color-ring: var(--color-primary);
+  --radius-lg: var(--radius-card);
+  --radius-md: var(--radius-control);
+}
+
+/* ---------------------------------------------------------------- 3. Base styles */
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  html {
+    font-family: var(--font-sans);
+    background: var(--color-bg);
+    color: var(--color-text);
+    -webkit-tap-highlight-color: transparent;
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}

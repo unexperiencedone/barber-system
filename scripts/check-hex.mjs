@@ -5,12 +5,14 @@ import { readFileSync } from 'node:fs';
 import { COLOUR_LITERAL, TOKENS_FILE } from './colour-literals.mjs';
 
 const SOURCE = /\.(ts|tsx|js|mjs|cjs|jsx|css|json|webmanifest|svg)$/;
+// Exceptions: design docs, the regex itself, generated types, and the colour tooling's own tests (they need literals).
 const SKIP = [
   /^docs\//,
   /^wireframes\//,
   /^scripts\/colour-literals\.mjs$/,
   /pnpm-lock\.yaml$/,
   /database\.types\.ts$/,
+  /^packages\/ui\/test\/contrast\.test\.ts$/,
 ];
 
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {

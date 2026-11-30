@@ -52,3 +52,16 @@ Decisions are explained in full in `decisions.md`; this log says *when* and *whe
 - pgTAP (`pnpm db:test`): 12 tests pass, including **an overlapping booking for the same barber is rejected (23P01)**,
   back-to-back allowed, cancelled frees the time, expected_end may run past the next booking, RLS checks.
 - Verified end to end: anon client → `shop_day_state` → core `predictShop` / `findSlots` on seeded data.
+
+### Step 4 · packages/ui (design tokens)
+- `tokens.css` is the only file with raw colours. Section 1 = semantic palette inside Tailwind v4 `@theme` (so each
+  token is both a CSS variable and a utility: `bg-action`, `text-text-muted`, `min-h-tap`); `--color-*: initial`
+  removes Tailwind's default palette so `bg-red-500` can't bypass tokens. Section 2 = shadcn variable mapping
+  (`--color-background`, `--color-primary-foreground`…). Section 3 = base styles.
+- Contrast: `src/tokens.ts` parses tokens.css, resolves `var()` and checks 16 text/background pairs against WCAG AA
+  4.5:1 (`pnpm check:contrast`, part of `pnpm test`). All pass; the tightest is the neutral badge at ≈ 4.6:1. Verified it
+  fails when muted text is lightened.
+- Components (shadcn style, hand-written, `components.json` added so `shadcn add` works later): `Button`
+  (action / primary / secondary / ghost; sizes `md` ≥ 48 px, `counter` ≥ 56 px), `StatusBadge` (icon + text always),
+  `Card`, `SectionLabel`, `CountdownRing`.
+- **Exception:** `packages/ui/test/contrast.test.ts` may contain colour literals (it tests the parser), excluded from both hex checks.
