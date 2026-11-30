@@ -49,7 +49,11 @@ describe('duty', () => {
   });
 
   it('merges back-to-back shifts', () => {
-    const split = [onDuty('a', '09:00', '13:00'), onDuty('a', '13:00', '21:00'), onDuty('a', '10:00', '11:00')];
+    const split = [
+      onDuty('a', '09:00', '13:00'),
+      onDuty('a', '13:00', '21:00'),
+      onDuty('a', '10:00', '11:00'),
+    ];
     expect(isAvailable(split, 'a', { start: at('12:50'), end: at('13:10') })).toBe(true);
   });
 
@@ -63,7 +67,10 @@ describe('duty', () => {
   });
 
   it('an open-ended off period blocks the rest of the day', () => {
-    const d = [onDuty('a'), { id: 'x', barberId: 'a', status: 'off' as const, startsAt: at('15:00'), endsAt: null }];
+    const d = [
+      onDuty('a'),
+      { id: 'x', barberId: 'a', status: 'off' as const, startsAt: at('15:00'), endsAt: null },
+    ];
     expect(nextAvailableStart(d, 'a', at('14:50'), 25 * 60_000)).toBeNull();
   });
 });

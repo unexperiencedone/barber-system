@@ -20,7 +20,12 @@ export interface Busy {
   stations: string[];
 }
 
-export function occupancy(state: ShopState, predictions: Prediction[], now: Instant, p: Params = defaultParams): Busy[] {
+export function occupancy(
+  state: ShopState,
+  predictions: Prediction[],
+  now: Instant,
+  p: Params = defaultParams,
+): Busy[] {
   return state.bookings.flatMap((b): Busy[] => {
     if (!b.barberId) return [];
     const sold = { start: b.slotStart, end: b.plannedEnd };
@@ -31,7 +36,15 @@ export function occupancy(state: ShopState, predictions: Prediction[], now: Inst
     }
     const pred = predictions.find((x) => x.bookingId === b.id);
     if (!isWaiting(b) || !pred) return [];
-    return [{ bookingId: b.id, barberId: b.barberId, sold, actual: { start: pred.start, end: pred.start + lengthMs(b) }, stations }];
+    return [
+      {
+        bookingId: b.id,
+        barberId: b.barberId,
+        sold,
+        actual: { start: pred.start, end: pred.start + lengthMs(b) },
+        stations,
+      },
+    ];
   });
 }
 
@@ -44,19 +57,21 @@ export interface Placement {
 }
 
 /** Feasibility conditions 2 and 3 of formulae §3.2: duty, no overlap, chairs and stations. */
-export function canPlace(state: ShopState, busy: Busy[], { barberId, window, stations, exclude }: Placement): boolean {
+export function canPlace(
+  state: ShopState,
+  busy: Busy[],
+  { barberId, window, stations, exclude }: Placement,
+): boolean {
   const others = busy.filter((x) => x.bookingId !== exclude);
   const actual = (list: Busy[]) => list.map((x) => x.actual);
   return (
     isAvailable(state.duty, barberId, window) &&
-    !others.some((x) => x.barberId === barberId && (overlaps(x.sold, window) || overlaps(x.actual, window))) &&
+    !others.some(
+      (x) => x.barberId === barberId && (overlaps(x.sold, window) || overlaps(x.actual, window)),
+    ) &&
     hasRoom(actual(others), window, state.shop.chairs) &&
     stations.every((st) =>
-      hasRoom(
-        actual(others.filter((x) => x.stations.includes(st))),
-        window,
-        state.shop.stations[st] ?? 0,
-      ),
+      hasRoom(actual(others.filter((x) => x.stations.includes(st))), window, state.shop.stations[st] ?? 0),
     )
   );
 }

@@ -46,13 +46,21 @@ describe('alert debounce (§5.2)', () => {
 
   it('no alert for a change under 10 min, after 3 alerts, or once arrived', () => {
     expect(alertsDue(amit, pred(amit.id, amit.slotStart, 9), now)).toEqual([]);
-    expect(alertsDue({ ...amit, lastNotifiedDelayMin: 10 }, pred(amit.id, amit.slotStart, 19), now)).toEqual([]);
+    expect(alertsDue({ ...amit, lastNotifiedDelayMin: 10 }, pred(amit.id, amit.slotStart, 19), now)).toEqual(
+      [],
+    );
     expect(alertsDue({ ...amit, delayAlertsSent: 3 }, pred(amit.id, amit.slotStart, 30), now)).toEqual([]);
     expect(alertsDue({ ...amit, status: 'arrived' }, pred(amit.id, amit.slotStart, 30), now)).toEqual([]);
   });
 
   it('a delay that shrinks by 10+ is announced too (back on time)', () => {
-    expect(alertsDue({ ...amit, lastNotifiedDelayMin: 12, delayAlertsSent: 1 }, pred(amit.id, amit.slotStart, 0), now)[0]).toMatchObject({
+    expect(
+      alertsDue(
+        { ...amit, lastNotifiedDelayMin: 12, delayAlertsSent: 1 },
+        pred(amit.id, amit.slotStart, 0),
+        now,
+      )[0],
+    ).toMatchObject({
       kind: 'delay',
       delayMin: 0,
       action: 'none',
@@ -87,7 +95,10 @@ describe('Shift option (δ ≥ 15, M0-A)', () => {
 
   it('is not offered below δ 15 or when no slot is closer than waiting', () => {
     const late = booking({ barberId: 'raju', start: '16:20', min: 25 });
-    const s = shopState({ barbers: ['raju'], bookings: [inChairSince({ barberId: 'raju', start: '15:30', end: '16:40' }), late] });
+    const s = shopState({
+      barbers: ['raju'],
+      bookings: [inChairSince({ barberId: 'raju', start: '15:30', end: '16:40' }), late],
+    });
     expect(shiftOption(s, late, pred(late.id, late.slotStart, 10), at('16:00'))).toBeNull();
     expect(shiftOption(s, late, pred(late.id, late.slotStart, 20), at('16:00'))).toBeNull(); // best is 16:40 = waiting
   });
@@ -131,7 +142,14 @@ describe('late customer (M0-B, M0-C)', () => {
 
   it('no slot left today → no-show, not tomorrow', () => {
     const evening = booking({ barberId: 'raju', start: '20:20', min: 25 });
-    expect(lateAction(shopState({ barbers: ['raju'], bookings: [evening] }), evening, evening.slotStart, at('20:35'))).toEqual({
+    expect(
+      lateAction(
+        shopState({ barbers: ['raju'], bookings: [evening] }),
+        evening,
+        evening.slotStart,
+        at('20:35'),
+      ),
+    ).toEqual({
       kind: 'no_show',
     });
   });

@@ -4,7 +4,16 @@ import tseslint from 'typescript-eslint';
 import local from './scripts/eslint-plugin-local.mjs';
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/.next/**', '**/dist/**', '**/coverage/**', '**/*.d.ts', '**/public/sw.js'] },
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/.next/**',
+      '**/dist/**',
+      '**/coverage/**',
+      '**/*.d.ts',
+      '**/public/sw.js',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -16,4 +25,8 @@ export default tseslint.config(
     },
   },
   { files: ['packages/core/src/**/*.ts'], rules: { 'local/no-wall-clock': 'error' } },
+  {
+    files: ['**/*.mjs', '**/*.cjs'],
+    languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly' } },
+  },
 );

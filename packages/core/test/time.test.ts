@@ -31,7 +31,16 @@ describe('time', () => {
 
   it('localParts and openIntervals use the shop-local day', () => {
     expect(localParts(at('23:30'), TZ)).toEqual({ date: '2026-12-01', weekday: 'tue', hhmm: '23:30' });
-    const iv = openIntervals({ tue: [['09:00', '13:00'], ['14:00', '21:00']] }, at('10:00'), TZ);
+    const iv = openIntervals(
+      {
+        tue: [
+          ['09:00', '13:00'],
+          ['14:00', '21:00'],
+        ],
+      },
+      at('10:00'),
+      TZ,
+    );
     expect(iv.map((x) => [hhmm(x.start), hhmm(x.end)])).toEqual([
       ['09:00', '13:00'],
       ['14:00', '21:00'],

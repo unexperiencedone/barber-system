@@ -20,7 +20,10 @@ describe('slots (§3.2)', () => {
   });
 
   it('overlap: no start that overlaps the barber’s booked or predicted time', () => {
-    const s = shopState({ barbers: ['raju'], bookings: [booking({ barberId: 'raju', start: '16:20', min: 25 })] });
+    const s = shopState({
+      barbers: ['raju'],
+      bookings: [booking({ barberId: 'raju', start: '16:20', min: 25 })],
+    });
     // 16:10 + 25 = 16:35 overlaps 16:20; 16:20–16:40 is taken; 16:50 is the first free start.
     expect(starts(findSlots(s, ['haircut'], at('16:00')), 2)).toEqual(['16:50', '17:00']);
   });
@@ -31,11 +34,16 @@ describe('slots (§3.2)', () => {
   });
 
   it('station limit: one facial room → never two facials at once', () => {
-    const s = shopState({ barbers: ['raju', 'vikash'], bookings: [booking({ barberId: 'raju', start: '16:20', min: 50, services: ['facial'] })] });
+    const s = shopState({
+      barbers: ['raju', 'vikash'],
+      bookings: [booking({ barberId: 'raju', start: '16:20', min: 50, services: ['facial'] })],
+    });
     const facial = findSlots(s, ['facial'], at('16:00')).filter((x) => x.start < at('17:10'));
     expect(facial.map((x) => hhmm(x.start))).toEqual([]); // 16:10 would overlap 16:20–17:10 too
     expect(hhmm(earliestSlot(s, ['facial'], at('16:00'), at('16:00'))!.start)).toBe('17:10');
-    expect(findSlots(shopState({ shop: { ...shopState().shop, stations: {} } }), ['facial'], at('16:00'))).toEqual([]);
+    expect(
+      findSlots(shopState({ shop: { ...shopState().shop, stations: {} } }), ['facial'], at('16:00')),
+    ).toEqual([]);
   });
 
   it('chairs limit lanes: 3 barbers, 2 chairs → a third concurrent session is refused', () => {
@@ -43,7 +51,10 @@ describe('slots (§3.2)', () => {
     const s = {
       ...base,
       shop: { ...base.shop, chairs: 2 },
-      bookings: [booking({ barberId: 'raju', start: '16:20', min: 25 }), booking({ barberId: 'vikash', start: '16:20', min: 25 })],
+      bookings: [
+        booking({ barberId: 'raju', start: '16:20', min: 25 }),
+        booking({ barberId: 'vikash', start: '16:20', min: 25 }),
+      ],
     };
     const at1620 = findSlots(s, ['haircut'], at('16:00')).find((x) => x.start === at('16:20'));
     expect(at1620).toBeUndefined();
@@ -51,7 +62,10 @@ describe('slots (§3.2)', () => {
 
   it('skills: only barbers who can do every service are offered', () => {
     const base = shopState({ barbers: ['raju', 'vikash'] });
-    const s = { ...base, barbers: base.barbers.map((b) => (b.id === 'vikash' ? { ...b, skills: ['haircut'] } : b)) };
+    const s = {
+      ...base,
+      barbers: base.barbers.map((b) => (b.id === 'vikash' ? { ...b, skills: ['haircut'] } : b)),
+    };
     expect(findSlots(s, ['facial'], at('16:00'))[0]!.barberIds).toEqual(['raju']);
     expect(() => findSlots(s, ['unknown'], at('16:00'))).toThrow();
   });
@@ -59,15 +73,29 @@ describe('slots (§3.2)', () => {
   it('holds: another customer’s live hold blocks that start; my own does not', () => {
     const s = shopState({
       barbers: ['raju'],
-      holds: [{ shopId: 'shop', barberId: 'raju', slotStart: at('16:20'), customerId: 'other', expiresAt: at('16:02') }],
+      holds: [
+        {
+          shopId: 'shop',
+          barberId: 'raju',
+          slotStart: at('16:20'),
+          customerId: 'other',
+          expiresAt: at('16:02'),
+        },
+      ],
     });
     expect(starts(findSlots(s, ['haircut'], at('16:00')), 2)).toEqual(['16:10', '16:30']);
-    expect(starts(findSlots(s, ['haircut'], at('16:00'), undefined, { customerId: 'other' }), 2)).toEqual(['16:10', '16:20']);
+    expect(starts(findSlots(s, ['haircut'], at('16:00'), undefined, { customerId: 'other' }), 2)).toEqual([
+      '16:10',
+      '16:20',
+    ]);
     expect(starts(findSlots(s, ['haircut'], at('16:03')), 2)).toEqual(['16:20', '16:30']); // hold expired
   });
 
   it('starts no earlier than the current session’s expected end (F_b)', () => {
-    const s = shopState({ barbers: ['raju'], bookings: [inChairSince({ barberId: 'raju', start: '15:50', end: '16:35' })] });
+    const s = shopState({
+      barbers: ['raju'],
+      bookings: [inChairSince({ barberId: 'raju', start: '15:50', end: '16:35' })],
+    });
     expect(starts(findSlots(s, ['haircut'], at('16:00')), 1)).toEqual(['16:40']);
   });
 
@@ -82,14 +110,20 @@ describe('slots (§3.2)', () => {
   it('lead, grid and barber filter are overridable (walk-ins use lead 0, 5-min grid)', () => {
     const s = shopState();
     const opts = { leadMin: 0, gridMin: 5, barberIds: ['aman'] };
-    expect(findSlots(s, ['haircut'], at('16:02'), undefined, opts)[0]).toEqual({ start: at('16:05'), barberIds: ['aman'] });
+    expect(findSlots(s, ['haircut'], at('16:02'), undefined, opts)[0]).toEqual({
+      start: at('16:05'),
+      barberIds: ['aman'],
+    });
     expect(starts(findSlots(s, ['haircut'], at('16:00'), withParams({ leadMin: 30 })), 1)).toEqual(['16:30']);
   });
 });
 
 describe('any-barber assignment (§3.3)', () => {
   it('offers the union of barbers and dedups by time', () => {
-    const s = shopState({ barbers: ['raju', 'vikash'], bookings: [booking({ barberId: 'raju', start: '16:20', min: 25 })] });
+    const s = shopState({
+      barbers: ['raju', 'vikash'],
+      bookings: [booking({ barberId: 'raju', start: '16:20', min: 25 })],
+    });
     const slot = findSlots(s, ['haircut'], at('16:00')).find((x) => x.start === at('16:20'))!;
     expect(slot.barberIds).toEqual(['vikash']);
   });
@@ -111,7 +145,9 @@ describe('any-barber assignment (§3.3)', () => {
       barbers: ['raju', 'vikash'],
       bookings: [{ ...booking({ barberId: 'raju', start: '10:00', min: 25 }), status: 'completed' as const }],
     });
-    expect(assignBarber(s, { start: at('16:20'), barberIds: ['raju', 'vikash'] }, at('16:00'))).toBe('vikash');
+    expect(assignBarber(s, { start: at('16:20'), barberIds: ['raju', 'vikash'] }, at('16:00'))).toBe(
+      'vikash',
+    );
   });
 });
 

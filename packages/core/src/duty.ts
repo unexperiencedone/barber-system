@@ -39,7 +39,12 @@ export const isOnDutyAt = (duty: DutyPeriod[], barberId: string, t: Instant): bo
  * Earliest start ≥ `from` at which the barber can work `lengthMs` without hitting a break or off-time.
  * Returns null if no such time exists (shift over).
  */
-export function nextAvailableStart(duty: DutyPeriod[], barberId: string, from: Instant, lengthMs: number): Instant | null {
+export function nextAvailableStart(
+  duty: DutyPeriod[],
+  barberId: string,
+  from: Instant,
+  lengthMs: number,
+): Instant | null {
   const { on, blocked } = shifts(duty, barberId);
   let t = from;
   // Terminates: every `continue` moves t strictly forward to a period boundary.

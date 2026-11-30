@@ -5,9 +5,17 @@ import { readFileSync } from 'node:fs';
 import { COLOUR_LITERAL, TOKENS_FILE } from './colour-literals.mjs';
 
 const SOURCE = /\.(ts|tsx|js|mjs|cjs|jsx|css|json|webmanifest|svg)$/;
-const SKIP = [/^docs\//, /^wireframes\//, /^scripts\/colour-literals\.mjs$/, /pnpm-lock\.yaml$/, /database\.types\.ts$/];
+const SKIP = [
+  /^docs\//,
+  /^wireframes\//,
+  /^scripts\/colour-literals\.mjs$/,
+  /pnpm-lock\.yaml$/,
+  /database\.types\.ts$/,
+];
 
-const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' })
+const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+  encoding: 'utf8',
+})
   .split('\n')
   .filter((f) => SOURCE.test(f) && f !== TOKENS_FILE && !SKIP.some((re) => re.test(f)));
 
@@ -21,7 +29,9 @@ for (const file of files) {
 }
 
 if (hits.length) {
-  console.error(`Raw colour values found outside ${TOKENS_FILE} (use a semantic token instead):\n${hits.join('\n')}`);
+  console.error(
+    `Raw colour values found outside ${TOKENS_FILE} (use a semantic token instead):\n${hits.join('\n')}`,
+  );
   process.exit(1);
 }
 console.log(`check:hex OK, ${files.length} files clean`);

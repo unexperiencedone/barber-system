@@ -19,20 +19,32 @@ export const currentSession = (state: ShopState, barberId: string): Booking | un
   state.bookings.find((b) => b.barberId === barberId && inChair(b));
 
 /** F_b(t) = max(t, E_b); an overrunning session counts as already extended by the watchdog. */
-export function freeFrom(state: ShopState, barberId: string, now: Instant, p: Params = defaultParams): Instant {
+export function freeFrom(
+  state: ShopState,
+  barberId: string,
+  now: Instant,
+  p: Params = defaultParams,
+): Instant {
   const session = currentSession(state, barberId);
   return session ? Math.max(now, extendedEnd(session.expectedEnd, now, p).end) : now;
 }
 
 /** Bookings waiting on a barber, in booked order. */
 export const queueOf = (state: ShopState, barberId: string): Booking[] =>
-  state.bookings.filter((b) => b.barberId === barberId && isWaiting(b)).sort((a, b) => a.slotStart - b.slotStart);
+  state.bookings
+    .filter((b) => b.barberId === barberId && isWaiting(b))
+    .sort((a, b) => a.slotStart - b.slotStart);
 
 /**
  * P_1 = max(S_1, E_0); P_k = max(S_k, P_{k−1} + D_{k−1}).
  * A predicted start that would run into a break or off-time moves to after it.
  */
-export function predictLane(state: ShopState, barberId: string, now: Instant, p: Params = defaultParams): Prediction[] {
+export function predictLane(
+  state: ShopState,
+  barberId: string,
+  now: Instant,
+  p: Params = defaultParams,
+): Prediction[] {
   let prevEnd = freeFrom(state, barberId, now, p);
   return queueOf(state, barberId).map((b) => {
     const D = lengthMs(b);

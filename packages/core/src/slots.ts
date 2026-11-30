@@ -26,9 +26,16 @@ export interface SlotOptions {
   barberIds?: string[];
 }
 
-const heldByOther = (state: ShopState, barberId: string, start: Instant, customerId: string | null, now: Instant) =>
+const heldByOther = (
+  state: ShopState,
+  barberId: string,
+  start: Instant,
+  customerId: string | null,
+  now: Instant,
+) =>
   state.holds.some(
-    (h) => h.barberId === barberId && h.slotStart === start && h.customerId !== customerId && h.expiresAt > now,
+    (h) =>
+      h.barberId === barberId && h.slotStart === start && h.customerId !== customerId && h.expiresAt > now,
   );
 
 /** All feasible starts for the services, merged across qualified barbers (§3.2, §3.3). */
@@ -48,14 +55,19 @@ export function findSlots(
   const byStart = new Map<Instant, string[]>();
 
   for (const barber of s.barbers) {
-    if (!canDo(barber.skills, serviceIds) || (opts.barberIds && !opts.barberIds.includes(barber.id))) continue;
+    if (!canDo(barber.skills, serviceIds) || (opts.barberIds && !opts.barberIds.includes(barber.id)))
+      continue;
     const D = minutes(serviceDuration(services, barber.speedFactor, p));
     const from = Math.max(earliest, freeFrom(s, barber.id, now, p)); // condition 4: c ≥ F_b(t)
     const session = currentSession(s, barber.id);
     const pausedUntil = session && isPaused(session, p) ? now + minutes(p.pauseWindowMin) : -Infinity;
 
     for (const open of s.shop.open) {
-      for (let c = ceilToGrid(Math.max(open.start, from), grid, s.shop.timezone); c + D <= open.end; c += minutes(grid)) {
+      for (
+        let c = ceilToGrid(Math.max(open.start, from), grid, s.shop.timezone);
+        c + D <= open.end;
+        c += minutes(grid)
+      ) {
         const ok =
           c >= pausedUntil &&
           !heldByOther(s, barber.id, c, opts.customerId ?? null, now) &&
@@ -84,7 +96,9 @@ export function assignBarber(state: ShopState, slot: Slot, now: Instant, p: Para
   const { predictions, state: s } = predictShop(state, now, p);
   const busy = occupancy(s, predictions, now, p);
   const idleMin = (id: string) => {
-    const ends = busy.filter((x: Busy) => x.barberId === id && x.actual.end <= slot.start).map((x) => x.actual.end);
+    const ends = busy
+      .filter((x: Busy) => x.barberId === id && x.actual.end <= slot.start)
+      .map((x) => x.actual.end);
     return ends.length ? toMinutes(slot.start - Math.max(...ends)) : Infinity;
   };
   const loadMin = (id: string) =>

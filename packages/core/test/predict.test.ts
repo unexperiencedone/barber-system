@@ -5,12 +5,19 @@ import { minutes } from '../src/time';
 import type { Booking } from '../src/types';
 import { at, booking, breakFor, hhmm, inChairSince, onDuty, shopState } from './fixtures';
 
-const view = (preds: { bookingId: string; barberId: string; start: number; delayMin: number }[], who: Record<string, string>) =>
-  preds.map((x) => ({ who: who[x.bookingId], barber: x.barberId, P: hhmm(x.start), delta: x.delayMin }));
+const view = (
+  preds: { bookingId: string; barberId: string; start: number; delayMin: number }[],
+  who: Record<string, string>,
+) => preds.map((x) => ({ who: who[x.bookingId], barber: x.barberId, P: hhmm(x.start), delta: x.delayMin }));
 
 /** Formulae §11: Raju, s = 1.0, now 16:00, Rahul (haircut + beard) expected end 16:10. */
 function workedExample() {
-  const rahul = inChairSince({ barberId: 'raju', start: '15:35', end: '16:10', services: ['haircut', 'beard'] });
+  const rahul = inChairSince({
+    barberId: 'raju',
+    start: '15:35',
+    end: '16:10',
+    services: ['haircut', 'beard'],
+  });
   const amit = booking({ barberId: 'raju', start: '16:20', min: 25 });
   const sanjay = booking({ barberId: 'raju', start: '16:50', min: 15, services: ['beard'] });
   // Vikash is in the chair until 16:20 ("free at 16:20"); Aman is off, so only Vikash can take Amit.
@@ -35,14 +42,21 @@ describe('§11 worked example', () => {
     const { state, rahul, who } = workedExample();
     const after = { ...state, bookings: state.bookings.map((b) => (b.id === rahul.id ? addHairSpa(b) : b)) };
     expect(hhmm(freeFrom(after, 'raju', at('16:02')))).toBe('16:30');
-    expect(view(predictLane(after, 'raju', at('16:02')), who)[0]).toEqual({ who: 'Amit', barber: 'raju', P: '16:30', delta: 10 });
+    expect(view(predictLane(after, 'raju', at('16:02')), who)[0]).toEqual({
+      who: 'Amit',
+      barber: 'raju',
+      P: '16:30',
+      delta: 10,
+    });
   });
 
   it('reassign before shift: Amit moves to Vikash (free 16:20) with δ = 0; Sanjay stays 16:50 δ = 0', () => {
     const { state, rahul, amit, who } = workedExample();
     const after = { ...state, bookings: state.bookings.map((b) => (b.id === rahul.id ? addHairSpa(b) : b)) };
     const { predictions, moves } = predictShop(after, at('16:02'));
-    expect(moves).toEqual([{ bookingId: amit.id, fromBarberId: 'raju', toBarberId: 'vikash', start: at('16:20') }]);
+    expect(moves).toEqual([
+      { bookingId: amit.id, fromBarberId: 'raju', toBarberId: 'vikash', start: at('16:20') },
+    ]);
     expect(view(predictions, who)).toEqual([
       { who: 'Sanjay', barber: 'raju', P: '16:50', delta: 0 },
       { who: 'Amit', barber: 'vikash', P: '16:20', delta: 0 },
@@ -54,7 +68,9 @@ describe('§11 worked example', () => {
     const busyVikash = { ...vikashSession, expectedEnd: at('17:30'), plannedEnd: at('17:30') };
     const after = {
       ...state,
-      bookings: state.bookings.map((b) => (b.id === rahul.id ? addHairSpa(b) : b.id === vikashSession.id ? busyVikash : b)),
+      bookings: state.bookings.map((b) =>
+        b.id === rahul.id ? addHairSpa(b) : b.id === vikashSession.id ? busyVikash : b,
+      ),
     };
     const { predictions, moves } = predictShop(after, at('16:02'));
     expect(moves).toEqual([]);
@@ -77,7 +93,10 @@ describe('predict edge cases (§4)', () => {
   });
 
   it('a free barber starts from now; an overrunning session counts as extended (E = t + 5)', () => {
-    const s = shopState({ barbers: ['raju'], bookings: [inChairSince({ barberId: 'raju', start: '15:30', end: '16:00' })] });
+    const s = shopState({
+      barbers: ['raju'],
+      bookings: [inChairSince({ barberId: 'raju', start: '15:30', end: '16:00' })],
+    });
     expect(hhmm(freeFrom(s, 'raju', at('16:02')))).toBe('16:05');
     expect(hhmm(freeFrom(shopState(), 'raju', at('16:02')))).toBe('16:02');
   });
@@ -92,7 +111,11 @@ describe('predict edge cases (§4)', () => {
   });
 
   it('a booking whose barber has no shift left keeps its raw predicted start', () => {
-    const s = shopState({ barbers: ['raju'], duty: [onDuty('raju', '09:00', '16:00')], bookings: [booking({ barberId: 'raju', start: '16:20', min: 25 })] });
+    const s = shopState({
+      barbers: ['raju'],
+      duty: [onDuty('raju', '09:00', '16:00')],
+      bookings: [booking({ barberId: 'raju', start: '16:20', min: 25 })],
+    });
     expect(predictLane(s, 'raju', at('15:00'))[0]!.delayMin).toBe(0);
   });
 
@@ -111,7 +134,13 @@ describe('predict edge cases (§4)', () => {
     const { state, rahul, amit } = workedExample();
     const after = { ...state, bookings: state.bookings.map((b) => (b.id === rahul.id ? addHairSpa(b) : b)) };
     expect(impact(state, after, at('16:02'))).toEqual([
-      { bookingId: amit.id, fromStart: at('16:20'), toStart: at('16:20'), fromBarberId: 'raju', toBarberId: 'vikash' },
+      {
+        bookingId: amit.id,
+        fromStart: at('16:20'),
+        toStart: at('16:20'),
+        fromBarberId: 'raju',
+        toBarberId: 'vikash',
+      },
     ]);
   });
 });

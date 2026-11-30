@@ -35,7 +35,9 @@ flowchart TD
   T3 --> D1["D1 live adapter -> Supabase Broadcast"]
   T3 --> D6["D6 travel: Routes API, straight-line fallback"]
   CMDS --> B1["B1 ack_overrun (answer the chime)"]
-  CMDS --> UNDO["5-s Undo = inverse command"]
+  CMDS --> UNDO["5-s Undo = inverted row changes"]
+  CMDS --> B10["B10 Extra commands: check_in, cancel, move, no-show, watchdog"]
+  CMDS --> B9["B9 Walk-ins seated on 5-min steps"]
 
   %% ---- Time model
   TIME --> D4["D4 10-min start grid, 5-min durations"]
@@ -106,7 +108,9 @@ Product promise: tell the customer when to leave, and seat them on time
 │   ├── T2 Zero deps, injected clock, UTC inside              [default]
 │   ├── Typed commands (set_status … complete, undo)
 │   │   ├── B1 ack_overrun                                    [default]
-│   │   └── 5-s Undo = inverse command
+│   │   ├── 5-s Undo = inverted row changes
+│   │   ├── B9 Walk-ins seated on 5-min steps                 [default]
+│   │   └── B10 Extra commands (check_in, cancel, move…)      [default]
 │   └── T3 SDK implementations outside core                   [default]
 │       ├── D1 live adapter → Supabase Broadcast              [agreed]
 │       └── D6 travel → Routes API / straight-line fallback   [agreed] ──► §3.5, §5.1

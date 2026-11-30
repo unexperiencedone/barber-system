@@ -27,13 +27,18 @@ describe('watchdog (§6)', () => {
       needsAnswer: true,
       pause: false,
     });
-    expect(watchdogTick({ ...session, expectedEnd: at('16:15'), extensions: 3 }, at('16:16'))!.chime).toBe(false);
+    expect(watchdogTick({ ...session, expectedEnd: at('16:15'), extensions: 3 }, at('16:16'))!.chime).toBe(
+      false,
+    );
   });
 
   it('pauses at 5 extensions if unanswered; ack_overrun stops the pause (B1)', () => {
     const ghost = { ...session, expectedEnd: at('16:20'), extensions: 4 };
     expect(watchdogTick(ghost, at('16:21'))!.pause).toBe(true);
-    expect(watchdogTick({ ...ghost, watchdogAckedAt: at('16:12') }, at('16:21'))).toMatchObject({ pause: false, needsAnswer: false });
+    expect(watchdogTick({ ...ghost, watchdogAckedAt: at('16:12') }, at('16:21'))).toMatchObject({
+      pause: false,
+      needsAnswer: false,
+    });
     expect(isPaused({ ...ghost, extensions: 5 })).toBe(true);
     expect(isPaused({ ...ghost, extensions: 5, watchdogAckedAt: at('16:12') })).toBe(false);
   });
@@ -50,7 +55,9 @@ describe('day auto-close (§9.1)', () => {
     dayCloseCheck({ bookings, now, closingTime: close, keepOpen });
 
   it('closes after closing time when all chairs are free and nobody is in line', () => {
-    expect(check([{ ...booking({ barberId: 'raju', start: '20:00', min: 25 }), status: 'completed' }])).toEqual({ close: true, blockers: [] });
+    expect(
+      check([{ ...booking({ barberId: 'raju', start: '20:00', min: 25 }), status: 'completed' }]),
+    ).toEqual({ close: true, blockers: [] });
   });
 
   it('not before closing time', () => {
@@ -65,7 +72,9 @@ describe('day auto-close (§9.1)', () => {
   it('waits for in-service (incl. billing pending), arrived and upcoming customers', () => {
     const inChair = inChairSince({ barberId: 'raju', start: '20:40', end: '21:10' });
     expect(check([{ ...inChair, billingPending: true }]).blockers).toEqual(['in_service']);
-    expect(check([{ ...booking({ barberId: 'raju', start: '20:50', min: 25 }), status: 'arrived' }]).blockers).toEqual(['arrived']);
+    expect(
+      check([{ ...booking({ barberId: 'raju', start: '20:50', min: 25 }), status: 'arrived' }]).blockers,
+    ).toEqual(['arrived']);
     expect(check([booking({ barberId: 'raju', start: '21:30', min: 25 })]).blockers).toEqual(['upcoming']); // ≤ t + 30
     expect(check([booking({ barberId: 'raju', start: '21:40', min: 25 })]).close).toBe(true); // > t + 30
   });
@@ -73,12 +82,19 @@ describe('day auto-close (§9.1)', () => {
 
 describe('free near you (§3.5)', () => {
   const now = at('16:00');
-  const shop = (shopId: string, travelMin: number, freeAt: string | null, distanceKm = 1, rating: number | null = null): NearbyShop => ({
+  const shop = (
+    shopId: string,
+    travelMin: number,
+    freeAt: string | null,
+    distanceKm = 1,
+    rating: number | null = null,
+  ): NearbyShop => ({
     shopId,
     travelMin,
     distanceKm,
     rating,
-    earliestStart: (from) => (freeAt === null ? null : Math.max(at(freeAt), Math.ceil(from / minutes(10)) * minutes(10))),
+    earliestStart: (from) =>
+      freeAt === null ? null : Math.max(at(freeAt), Math.ceil(from / minutes(10)) * minutes(10)),
   });
 
   it('a shop free now but 25 min away ranks below one 8 min away with a 5-min wait', () => {

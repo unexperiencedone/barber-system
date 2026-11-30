@@ -20,7 +20,10 @@ export function dayCloseCheck(
     ['before_close', i.now < i.closingTime],
     ['in_service', has((b) => b.status === 'in_service')], // includes billing pending
     ['arrived', has((b) => b.status === 'arrived')],
-    ['upcoming', has((b) => b.status === 'confirmed' && b.slotStart <= i.now + minutes(p.autoCloseLookaheadMin))],
+    [
+      'upcoming',
+      has((b) => b.status === 'confirmed' && b.slotStart <= i.now + minutes(p.autoCloseLookaheadMin)),
+    ],
     ['held', i.keepOpen],
   ];
   const blockers = checks.filter(([, hit]) => hit).map(([name]) => name);

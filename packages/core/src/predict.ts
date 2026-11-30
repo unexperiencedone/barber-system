@@ -29,7 +29,13 @@ const withBarber = (state: ShopState, bookingId: string, barberId: string): Shop
 });
 
 /** The earliest delayed any-barber booking another qualified barber can take within tolerance. */
-function findReassign(state: ShopState, preds: Prediction[], now: Instant, p: Params, done: Set<string>): Move | null {
+function findReassign(
+  state: ShopState,
+  preds: Prediction[],
+  now: Instant,
+  p: Params,
+  done: Set<string>,
+): Move | null {
   const busy = occupancy(state, preds, now, p);
   const delayed = preds
     .filter((x) => x.delayMin > 0 && !done.has(x.bookingId))
@@ -41,13 +47,30 @@ function findReassign(state: ShopState, preds: Prediction[], now: Instant, p: Pa
     const services = bookingServices(state, booking);
     const D = lengthMs(booking);
     const options = state.barbers
-      .filter((b) => b.id !== pred.barberId && canDo(b.skills, services.map((s) => s.id)))
+      .filter(
+        (b) =>
+          b.id !== pred.barberId &&
+          canDo(
+            b.skills,
+            services.map((s) => s.id),
+          ),
+      )
       .flatMap((b) => {
         const from = Math.max(booking.slotStart, freeFrom(state, b.id, now, p));
         const start = nextAvailableStart(state.duty, b.id, from, D);
-        if (start === null || start > booking.slotStart + minutes(p.reassignToleranceMin) || start >= pred.start) return [];
+        if (
+          start === null ||
+          start > booking.slotStart + minutes(p.reassignToleranceMin) ||
+          start >= pred.start
+        )
+          return [];
         const window = { start, end: start + D };
-        return canPlace(state, busy, { barberId: b.id, window, stations: stationsFor(services), exclude: booking.id })
+        return canPlace(state, busy, {
+          barberId: b.id,
+          window,
+          stations: stationsFor(services),
+          exclude: booking.id,
+        })
           ? [{ bookingId: booking.id, fromBarberId: pred.barberId, toBarberId: b.id, start }]
           : [];
       })

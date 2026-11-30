@@ -172,6 +172,9 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
 | `bookings.delay_alerts_sent`, `bookings.leave_reminder_sent_at` | Debounce state (formulae §5.2): at most 3 alerts, only one leave reminder. Kept with `last_notified_delay_min` |
 | `bookings.late_moves` | How many times the booking was moved for lateness (M0-B) |
 | `bookings.watchdog_acked_at` | When the counter answered the "still in chair?" chime, which stops the pause at 5 extensions |
+| `bookings.checkin_requested_at` | The customer tapped "I'm here" and is waiting for the counter to approve (D5). The status stays `confirmed` until approval |
+| `bookings.travel_min` | The customer's travel estimate in minutes, saved at booking, so the worker can time the leave reminder without storing their location (architecture §6) |
+| `booking_events.command` | Which command caused the event (`start`, `auto_close`, `undo`…), for the audit trail and pilot metrics |
 | `shops.timezone` | Default `Asia/Kolkata`. Opening hours and the grid are in shop-local time; everything stored is UTC |
 | `shops.rating` | The second tie-break in "Free near you" (formulae §3.5). Nullable until ratings (C8) are collected |
 | `day_ledgers.keep_open` | The "Keep day open" hold for auto-close (formulae §9.1 `Held`) |
@@ -219,6 +222,23 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
 ### B8 · A slot must end by closing time
 - **What:** Candidate starts run from `max(open, ⌈t + lead⌉_G)` to `close − D_b`, and a barber's duty periods must cover the whole interval.
 - **Status:** default (formulae §3.2 made explicit).
+
+### B9 · Walk-ins are seated as soon as a chair is free, on 5-minute steps
+- **What:** `walk_in` finds the earliest feasible start with lead = 0 and a 5-minute step (the duration step) instead of the 10-minute grid. It respects
+  sold time, breaks, chairs and stations like any booking. The booking is created as `arrived`.
+- **Why:** The customer is already in the shop. Making them wait for the next :10 mark wastes chair time, and the grid only exists so app
+  customers see a short, readable list.
+- **Status:** default.
+
+### B10 · Commands beyond the brief's list
+- **What:** As well as `set_status, mark_arrived, start, add_service, walk_in, free_chair, complete, undo`, core has:
+  `check_in` / `reject_check_in` (the customer's "I'm here" and the counter's "Not here", D5), `cancel` (the tracker's Cancel button),
+  `mark_no_show` and `move` (the worker applying M0-B and §4.1 reassigns, and the customer's Shift), `watchdog` (the worker applying §6 extensions)
+  and `ack_overrun` (B1).
+- **Why:** The golden rule says UI, worker and AI change state only through commands. Every one of these is a state change one of them needs.
+- **How undo works:** every command returns the exact row changes it makes; `undo` applies the inverted changes within 5 s.
+  That gives the same Undo for all commands, with no inverse command written by hand for each one.
+- **Status:** default.
 
 ## 5. Technical decisions (Milestone 0)
 

@@ -28,12 +28,20 @@ export type Alert =
  * (a) |δ − δ_last_notified| ≥ 10, at most 3 delay alerts · (b) t ≥ T_leave − 5, once (doesn't count toward the 3).
  * After sending a delay alert the caller stores δ as `lastNotifiedDelayMin`.
  */
-export function alertsDue(b: Booking, pred: Prediction | undefined, now: Instant, p: Params = defaultParams): Alert[] {
+export function alertsDue(
+  b: Booking,
+  pred: Prediction | undefined,
+  now: Instant,
+  p: Params = defaultParams,
+): Alert[] {
   if (b.status !== 'confirmed') return [];
   const delayMin = pred?.delayMin ?? 0;
   const eff = effectiveStart(b.slotStart, pred);
   const alerts: Alert[] = [];
-  if (Math.abs(delayMin - b.lastNotifiedDelayMin) >= p.alertDebounceMin && b.delayAlertsSent < p.maxDelayAlerts) {
+  if (
+    Math.abs(delayMin - b.lastNotifiedDelayMin) >= p.alertDebounceMin &&
+    b.delayAlertsSent < p.maxDelayAlerts
+  ) {
     alerts.push({ kind: 'delay', delayMin, effectiveStart: eff, action: delayAction(delayMin, p) });
   }
   if (b.travelMin !== null && b.leaveReminderSentAt === null) {
@@ -47,7 +55,13 @@ export function alertsDue(b: Booking, pred: Prediction | undefined, now: Instant
  * Shift (δ ≥ 15): the feasible start at the SAME shop closest to the original S_k.
  * Offered only if it is closer to S_k than waiting (|c − S_k| < δ); otherwise null → only Wait / Cancel.
  */
-export function shiftOption(state: ShopState, b: Booking, pred: Prediction, now: Instant, p: Params = defaultParams): Slot | null {
+export function shiftOption(
+  state: ShopState,
+  b: Booking,
+  pred: Prediction,
+  now: Instant,
+  p: Params = defaultParams,
+): Slot | null {
   if (delayAction(pred.delayMin, p) !== 'choose') return null;
   const ids = b.items.map((i) => i.serviceId);
   const best = findSlots(without(state, b.id), ids, now, p, { customerId: b.customerId })
