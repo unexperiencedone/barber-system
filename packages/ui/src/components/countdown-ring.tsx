@@ -40,7 +40,7 @@ export function CountdownRing({
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-4xl font-extrabold tabular-nums">{label}</span>
-        <span className="text-xs text-text-muted">{caption}</span>
+        <span className="max-w-24 text-center text-xs leading-tight text-text-muted">{caption}</span>
       </div>
     </div>
   );

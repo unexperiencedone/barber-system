@@ -1,8 +1,8 @@
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AA_BODY, contrastRatio, parseColorTokens, readColorTokens, TEXT_PAIRS } from '../src/tokens';
+import { AA_BODY, contrastRatio, parseColorTokens, TEXT_PAIRS } from '../src/tokens';
 
-const tokens = readColorTokens(fileURLToPath(new URL('../tokens.css', import.meta.url)));
+const tokens = parseColorTokens(readFileSync(new URL('../tokens.css', import.meta.url), 'utf8'));
 
 describe('WCAG AA contrast for every text/background token pair (fails CI below 4.5:1)', () => {
   it.each(TEXT_PAIRS)('%s on %s', (fg, bg) => {

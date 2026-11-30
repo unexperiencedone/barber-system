@@ -1,9 +1,7 @@
 /**
- * Read colour tokens out of tokens.css (the single source of truth) and check WCAG contrast.
- * Used by the contrast test (CI) and by the web app for values CSS can't reach (PWA manifest theme colour).
+ * Parse colour tokens out of tokens.css (the single source of truth) and check WCAG contrast.
+ * Pure (no file access): the contrast test reads the file with fs, the web app bundles it with `?raw`.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 /** `--color-*` tokens from the CSS, with var(--x) references resolved. Keys are names without `--color-`. */
 export function parseColorTokens(css: string): Record<string, string> {
@@ -21,10 +19,6 @@ export function parseColorTokens(css: string): Record<string, string> {
     [...raw].filter(([, v]) => v !== 'initial').map(([k, v]) => [k, resolveValue(v)]),
   );
 }
-
-/** Tokens of the app's installed @barber/ui (call from an app's working directory) or of a given file. */
-export const readColorTokens = (file = resolve(process.cwd(), 'node_modules/@barber/ui/tokens.css')) =>
-  parseColorTokens(readFileSync(file, 'utf8'));
 
 function luminance(hex: string): number {
   const h = hex.replace('#', '');
