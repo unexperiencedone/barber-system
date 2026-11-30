@@ -14,10 +14,12 @@
     "test:db": "./scripts/supabase.sh test db",
     "types": "./scripts/supabase.sh gen types typescript --local > src/database.types.ts && prettier --write src/database.types.ts",
     "typecheck": "tsc",
-    "status": "./scripts/supabase.sh status"
+    "status": "./scripts/supabase.sh status",
+    "test": "vitest run"
   },
   "devDependencies": {
-    "supabase": "3.4.0"
+    "supabase": "3.4.0",
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "@barber/core": "workspace:*",
