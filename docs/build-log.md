@@ -33,3 +33,22 @@ Decisions are explained in full in `decisions.md`; this log says *when* and *whe
   −45/+15, late move vs no-show, auto-close held vs not held, watchdog chime/pause/catch-up, undo window.
 - **Deviation:** pin colours are named by meaning (`soon` / `later` / `none`) instead of green/amber/grey, so the palette
   stays in tokens.
+
+### Step 3 · packages/db (Supabase)
+- Supabase CLI 3.4 (`config.jsonc` replaces `config.toml`). `scripts/supabase.sh` loads the root `.env` first, so Google
+  keys and the SMS placeholder reach `env(...)` in the config. Edge runtime, analytics and vector storage are off locally.
+- `20261201000000_schema.sql`: every §3 table + decisions §3 columns, enums, PostGIS + btree_gist, `no_barber_overlap`
+  on **sold** time `[slot_start, planned_end)` (M0-Q1), GIST on `shops.geo`, money in integer paise, profile trigger.
+- `20261201000100_rls.sql`: RLS on every table through `has_role(shop_id, roles[])` (+ `is_super_admin`, `my_barber_id`).
+  Two RPCs: `shops_near` (radius search) and `shop_day_state` (security definer): one shop's day for core, with other
+  customers' names/codes/ids blanked unless you are staff or the booking's customer. This is how signed-out browsing
+  (D3) computes free slots without anyone reading bookings.
+- **Deviation:** owner-only `shops` updates (the row holds the UPI id, owner-only per §6), so managers can't edit shop
+  details yet. Revisit if managers need to change opening hours.
+- **Deviation:** Realtime channels are public in Stage 1 and carry only ids; private channels + RLS on
+  `realtime.messages` come with Web Push (M2).
+- Seed: Style Point Salon (brief spec) + Looks Unisex + Royal Hair within 2 km of Kakadeo; demo staff/customer/admin;
+  today's bookings, duty and opening window are placed relative to the seed time so screens always show a live day.
+- pgTAP (`pnpm db:test`): 12 tests pass, including **an overlapping booking for the same barber is rejected (23P01)**,
+  back-to-back allowed, cancelled frees the time, expected_end may run past the next booking, RLS checks.
+- Verified end to end: anon client → `shop_day_state` → core `predictShop` / `findSlots` on seeded data.

@@ -1,0 +1,26 @@
+{
+  "name": "@barber/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Supabase schema (migrations), seed, generated types and DB adapters (Supabase Realtime live adapter).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "./scripts/supabase.sh start",
+    "stop": "./scripts/supabase.sh stop",
+    "reset": "./scripts/supabase.sh db reset",
+    "test:db": "./scripts/supabase.sh test db",
+    "types": "./scripts/supabase.sh gen types typescript --local > src/database.types.ts && prettier --write src/database.types.ts",
+    "typecheck": "tsc",
+    "status": "./scripts/supabase.sh status"
+  },
+  "devDependencies": {
+    "supabase": "3.4.0"
+  },
+  "dependencies": {
+    "@barber/core": "workspace:*",
+    "@supabase/supabase-js": "2.120.0"
+  }
+}

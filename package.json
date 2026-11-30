@@ -20,7 +20,9 @@
     "db:start": "pnpm --filter @barber/db start",
     "db:reset": "pnpm --filter @barber/db reset",
     "db:test": "pnpm --filter @barber/db test:db",
-    "db:types": "pnpm --filter @barber/db types"
+    "db:types": "pnpm --filter @barber/db types",
+    "db:status": "pnpm --filter @barber/db status",
+    "db:stop": "pnpm --filter @barber/db stop"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
@@ -30,5 +32,13 @@
     "turbo": "2.11.13",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "supabase",
+      "esbuild",
+      "sharp",
+      "@tailwindcss/oxide"
+    ]
   }
 }
