@@ -88,3 +88,8 @@ Decisions are explained in full in `decisions.md`; this log says *when* and *whe
   `--color-action` in tokens.css turned every action button on every screen green; reverted.
 - The seed's "now" is fixed at seed time: run `pnpm db:reset` for a fresh live demo day.
 - One root ESLint config; `eslint-config-next` core-web-vitals scoped to `apps/web`.
+
+### Step 6 · apps/worker
+- `tsx watch` process with the root `.env`; every `WORKER_TICK_MS` (60 s) it loads active shops with the secret key
+  and logs which ones this tick would process: open now, or closed less than 60 min ago (overruns and auto-close
+  still need the tick). `shopsToProcess` is pure and unit-tested; the per-shop work arrives in Milestone 3.
