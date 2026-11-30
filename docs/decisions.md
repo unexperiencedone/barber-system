@@ -1,0 +1,266 @@
+# Decision record
+
+Every product, scheduling and technical decision for this project, with **what** was decided and **why**,
+so nothing has to be reverse-engineered later. Newest decisions go at the bottom of their section.
+
+How to read an entry:
+
+- **What**: the rule, stated precisely enough to implement or test.
+- **Why**: the reason, including what goes wrong without it.
+- **Rejected**: the alternatives we considered, and why we didn't pick them.
+- **Where**: the code, doc or table that implements it.
+- **Status**: `agreed` (signed off by the product owner), `default` (chosen by the build, can be overridden
+  without rework) or `provisional` (expected to change after pilot testing).
+
+Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = predicted actual start,
+`δ_k = P_k − S_k` = predicted delay (the **shop** running late, never the customer), `D_k` = planned duration,
+`EffectiveStart_k = max(S_k, P_k)`.
+
+---
+
+## 1. Architecture decisions (from `01-architecture.md` §10, reviewed 30 Nov 2026)
+
+### D1 · Live updates use Supabase Realtime Broadcast behind a `live` adapter
+- **What:** Screens publish and subscribe only through `live.publish(channel, event)` and `live.subscribe(channel, handler)`.
+  The Stage 1 implementation uses Supabase Realtime **Broadcast** (not row-change streams).
+- **Why:** At pilot size (10–20 shops, tens to low hundreds of connections), managed Realtime is well inside its limits and gives us
+  reconnects and per-channel JWT auth for free. The adapter means we can switch to SSE + Redis later without touching screens.
+- **Rejected:** SSE + Redis now: it needs an always-on host, plus replay and auth we would have to write and test ourselves.
+- **Where:** interface `packages/core/src/live`; Supabase implementation `packages/db/src/live-supabase.ts`.
+- **Status:** agreed.
+
+### D2 · The 60-second tick runs in a separate Node worker
+- **What:** `apps/worker` is an always-on Node process that runs the tick every 60 s (watchdog, predictions, alerts, no-show / late-move, day close).
+- **Why:** It runs the same `packages/core` code unchanged, has no per-request CPU limit, is easy to debug locally, and can host SSE later.
+- **Rejected:** pg_cron + an Edge Function: Deno compatibility work and a 2 s CPU cap per request.
+- **Status:** agreed.
+
+### D3 · Auth: browse without an account; Google sign-in only when booking; staff use phone OTP
+- **What:** Customer pages work signed out. The confirm step (C5) asks for Google sign-in through Supabase OAuth. Shop staff sign in with
+  phone + OTP. The admin can use email.
+- **Why:** Asking for login before a customer sees value loses them. Staff already have phones and no email habit.
+- **Status:** agreed.
+
+### D4 · Slot start times use a 10-minute grid; durations use 5-minute steps
+- **What:** A slot can only start on :00, :10, :20 and so on, aligned to **shop-local** time. Durations, buffers and watchdog extensions
+  round up to 5 minutes, so a 35-minute service stays 35 and is not rounded to 40.
+- **Why:** A 10-minute grid is easy to read and keeps the slot list short. Rounding durations to 10 would waste chair time.
+- **Note:** The grid is aligned in shop-local time, not UTC. For Asia/Kolkata (UTC+5:30) this makes no difference, but it stays correct for
+  any timezone whose offset is not a multiple of 10 minutes.
+- **Status:** agreed.
+
+### D5 · Check-in is the "I'm here" button plus counter approval
+- **What:** The customer taps *I'm here*, and the counter taps *Approve* (`mark_arrived`). There is no QR or geofence in Stage 1.
+- **Why:** It is the least hardware and the least friction. The counter is already the source of truth for who is in the shop.
+- **Status:** agreed (assumed by the kickoff brief).
+
+### D6 · Travel time comes from the Google Routes API (traffic-aware), with a straight-line fallback
+- **What:** We use the traffic-aware Routes API, cached for 10 minutes per (origin grid cell, shop). With no API key or no location, we use the
+  straight-line distance ÷ 15 km/h, **rounded up to 5 min**.
+- **Why:** "Free near you" ranks by *minutes until you're in the chair*, and traffic dominates that in Indian cities. The fallback keeps the app
+  working with no key and no location permission.
+- **Where:** interface + fallback `packages/core/src/travel`; the Routes implementation uses an injected `fetch`, so core keeps zero imports.
+- **Status:** agreed.
+
+### D7 · Stage 1 has "any barber" bookings only
+- **What:** App customers cannot choose a barber. The barber is assigned by `slots.assign` and can be reassigned by `predict`.
+  The `barber_id` and `any_barber` columns already exist for the later upgrade.
+- **Status:** agreed.
+
+### D8 · Monorepo: pnpm workspaces + Turborepo
+- **What:** `apps/web`, `apps/worker`, `packages/core`, `packages/db`, `packages/ui`.
+- **Why:** The worker and the web app share `core` without publishing it as a package. Turbo caches typecheck, lint and test.
+- **Status:** agreed.
+
+---
+
+## 2. Scheduling decisions from the Milestone 0 review (1 Dec 2026)
+
+### M0-Q1 · Add-ons and overruns are never rejected; the expected end is mutable
+- **What:**
+  1. Every booking has a mutable **`expected_end`** (when the chair will really be free). `add_service` and watchdog extensions move it.
+     `free_chair` / `complete` set it to the release time.
+  2. `add_service` **always succeeds**, both for a customer already in the chair and for one who hasn't started yet. It is never refused because
+     of the next booking.
+  3. Later bookings **adjust automatically**. `predict` recomputes the cascade: it first tries to move an affected booking to another barber
+     who can take it on time (§4.1), then shifts its predicted start `P_k` and sends the delay alert if the debounce rules say so.
+  4. The database constraint `no_barber_overlap` keeps guarding **sold time** only: the range `[slot_start, planned_end)` each customer
+     bought. `planned_end` is fixed at booking and never extended by add-ons. It is cut short when the chair is released early (so a
+     walk-in can take the remaining time).
+- **Why:** The customer in the chair must get the full service they asked for. Refusing an add-on loses that customer and the shop's money.
+  If add-ons extended `planned_end`, Postgres would reject the update every time it ran into the next booking, which is exactly the case
+  the cascade exists for (see the §11 worked example: Rahul's Hair spa pushes Raju to 16:30, over Amit's 16:20).
+  Keeping the constraint on sold time still makes it impossible to *sell* the same barber minutes twice.
+- **Why new bookings can't be sold into an overrun:** `slots` uses `F_b = max(t, expected_end)` (formulae §3.1), so the app never offers
+  time that an extension has taken. The constraint is only the last line of defence against two simultaneous bookings.
+- **Rejected:** (b) extend `planned_end` and shift or reassign the following bookings in the same transaction, refusing if that fails.
+  That still rejects add-ons in a full shop, and it rewrites the customer's booked time `S_k`, which breaks the meaning of δ.
+- **Where:** `packages/core/src/commands` (`add_service`), `packages/core/src/predict`, `bookings.expected_end`.
+- **Status:** agreed (product owner, handwritten review 1 Dec 2026).
+
+### M0-Q2 · The delay message ladder (δ = the shop running late)
+- **What:**
+
+  | Predicted delay δ | Action |
+  | --- | --- |
+  | `0 < δ < 10` | Absorbed: try a reassign (§4.1), no message (unless the leave reminder, rule 5.2(b), is due) |
+  | `10 ≤ δ < 15` | "Leave δ minutes later" message |
+  | `δ ≥ 15` | Message with three choices: **Wait** (keep the booking, new time), **Shift** (move to the closest best slot at the same shop, see M0-A), **Cancel** |
+
+  The debounce is unchanged: notify when `|δ − δ_last_notified| ≥ 10`, at most 3 delay alerts per booking.
+- **Why:** The old ladder said `δ ≤ 10` gets no message, but debounce rule 5.2(a), the §11 worked example and wireframe S4 all send one at
+  exactly δ = 10. Three sources against one, and a 10-minute surprise is enough to make a customer wait at the shop. At δ ≥ 15 a plain
+  "leave later" isn't enough; the customer should be able to choose.
+- **Rejected:** (b) message only when δ > 10 (the old ladder): silent 10-minute delays hurt the "time guarantee" promise.
+- **Where:** `packages/core/src/alerts` (`delayAction`, `shouldNotify`).
+- **Status:** agreed.
+
+### M0-Q3 · The arrival window follows the cascade
+- **What:** An arrival matches the booking if
+  `EffectiveStart − 45 ≤ arrived_at ≤ EffectiveStart + 15`, where `EffectiveStart = max(S_k, P_k)`.
+  Outside the window, the counter handles it by hand (offer a walk-in or the next slot).
+- **Why:** When the shop runs late, we tell the customer to come later. If the window stayed on the original `S_k`, a customer who did
+  exactly what we said could fall outside it and be treated as late. That would break the signal the whole app is built on.
+- **Rejected:** (b) the window on the original `S_k`, as first written.
+- **Where:** `packages/core/src/arrival`.
+- **Status:** agreed. The late edge is 15 min (it was 20); see M0-B.
+
+### M0-A · "Shift" moves the customer within the same shop only
+- **What:** The *Shift* choice (δ ≥ 15) moves the booking to the **closest best slot at the same shop**. That is the feasible start (any barber,
+  ≥ `t + lead`) closest to the customer's original time `S_k`. It is offered only if that slot is closer to `S_k` than the current
+  `EffectiveStart`; otherwise the customer only sees Wait / Cancel.
+- **Why:** Moving a customer to a *different* shop is the cross-shop failover, which is locked out of Stage 1. "Closest to what you
+  originally asked for" is the most predictable rule for a customer.
+- **Rejected:** (b) offering other shops: that is Stage 2 (formulae §5.3, ranked by `T_travel + max(0, NextFree − (t + T_travel))`).
+- **Where:** `packages/core/src/alerts` (`shiftOption`), using `slots`.
+- **Status:** agreed.
+
+### M0-B · A late customer is moved once, then marked a no-show
+- **What:**
+  1. If a `confirmed` booking (not yet arrived) has `t ≥ EffectiveStart + 15` (`lateMoveAfterMin`), it **moves automatically** to the
+     closest next free slot **at the same shop** (the earliest feasible start, any barber, ≥ `t + lead`). The customer gets a push:
+     "We moved you to {time} · Cancel". The booking's `late_moves` counter goes up by 1.
+  2. A booking moves **at most once** (`maxLateMoves = 1`, a setting).
+  3. If the customer is also 15 minutes late for the moved slot (or moves are used up), the booking becomes **`no_show`** and the
+     chair is released. `predict` then recomputes.
+- **Why:** Customers are often a little late. Moving them keeps their visit and the shop's revenue without blocking the people
+  after them. Moving only once stops a customer who never turns up from holding a lane all day.
+- **What this replaces:** the old rule "no-show if not arrived by `max(S_k, P_k) + 20`" and the late edge of the arrival window (20 → 15).
+- **Where:** `packages/core/src/arrival` (`lateAction`).
+- **Status:** agreed.
+
+### M0-C · A late customer with no slot left today becomes a no-show
+- **What:** If rule M0-B would move the booking but no feasible slot remains today, the booking becomes `no_show` and the customer is
+  told. If they still turn up, the counter can seat them as a walk-in.
+- **Why:** Moving a booking to tomorrow without asking would be a booking the customer never agreed to. Most of these customers won't
+  check the app overnight.
+- **Rejected:** (b) moving them automatically to the first free slot tomorrow.
+- **Status:** agreed.
+
+---
+
+## 3. Data-model additions (columns the formulae need that `01-architecture.md` §3 didn't list)
+
+| Column | Why it exists |
+| --- | --- |
+| `bookings.expected_end` | The live, mutable end of a session (M0-Q1). Add-ons and watchdog extensions move it; it is the `E` in formulae §3.1, §4, §6 |
+| `bookings.extensions` | The watchdog extension count `n` (chime at 3, pause at 5). Kept in Postgres as well as Redis, so a Redis wipe doesn't reset it |
+| `bookings.billing_pending` | The "chair free, payment not logged" sub-state of `in_service` (architecture §3.3) |
+| `bookings.payment_missing` | Set when the watchdog auto-closes a session on the next start (formulae §6); shown at day close |
+| `bookings.code` | The short code shown to customers and the counter (`#4K7Q`) |
+| `bookings.customer_name` | A display name. Walk-ins have no `customer_id`, and the counter still needs a name on the tile |
+| `bookings.delay_alerts_sent`, `bookings.leave_reminder_sent_at` | Debounce state (formulae §5.2): at most 3 alerts, only one leave reminder. Kept with `last_notified_delay_min` |
+| `bookings.late_moves` | How many times the booking was moved for lateness (M0-B) |
+| `bookings.watchdog_acked_at` | When the counter answered the "still in chair?" chime, which stops the pause at 5 extensions |
+| `shops.timezone` | Default `Asia/Kolkata`. Opening hours and the grid are in shop-local time; everything stored is UTC |
+| `shops.rating` | The second tie-break in "Free near you" (formulae §3.5). Nullable until ratings (C8) are collected |
+| `day_ledgers.keep_open` | The "Keep day open" hold for auto-close (formulae §9.1 `Held`) |
+| `day_ledgers.chairs_usable` | Chairs usable today (S2 "Chairs usable: 4 ▾"), the `C(t)` in `Lanes = min(B_on, C)`. Null = `shops.chairs` |
+
+## 4. Rules the docs implied but didn't spell out (build defaults)
+
+### B1 · `ack_overrun` command
+- **What:** A command that answers the watchdog chime ("Yes, still in the chair"). It records `watchdog_acked_at`, so the pause at 5
+  extensions doesn't fire. Extensions continue as normal.
+- **Why:** Formulae §6 says "pause if still unanswered", but the command list had no way to answer.
+- **Status:** default.
+
+### B2 · Walk-ins with a chosen barber are never moved automatically
+- **What:** A walk-in where the counter picks a barber is stored as `any_barber = false`, and §4.1 reassign skips it. "First free" walk-ins are `any_barber = true`.
+- **Why:** The counter told that customer which barber they'd get; moving them silently would contradict the counter.
+- **Status:** default.
+
+### B3 · The watchdog catches up after missed ticks
+- **What:** If the worker misses ticks, the watchdog adds as many 5-minute extensions as needed so that `E > t`, counting each one.
+- **Why:** One extension per tick would leave `E` in the past after an outage, making predictions wrong.
+- **Status:** default.
+
+### B4 · Starting the next customer closes a forgotten session, but not a billing-pending one
+- **What:** `start(booking, barber)` auto-closes the barber's previous session as `completed`, flagged `payment_missing` (formulae §6), **only if that
+  session is still in the chair**. A `billing_pending` session stays open so the payment can still be logged.
+- **Why:** A barber can't be in two chairs. But a billing-pending customer has already left the chair, and closing it would lose the payment record.
+- **Status:** default.
+
+### B5 · The leave reminder doesn't count toward the 3-alert cap
+- **What:** Rule 5.2(b) (leave reminder) is sent at most once and doesn't use one of the 3 delay alerts.
+- **Why:** The leave reminder is the main reason to install the app; a busy delay day shouldn't silence it.
+- **Status:** default.
+
+### B6 · Facial buffer is 10 minutes
+- **What:** Seed and default buffers: Haircut 5, Beard 5, Hair wash 5, Facial 10.
+- **Why:** Formulae §2 says heavy services take 10–15 min. We start at the low end and owners can change it per service.
+- **Status:** default.
+
+### B7 · A station is busy for the whole booking
+- **What:** A service that needs a station (wash basin, facial room) holds it for the booking's full duration `[start, start + D)`, not just that service's part.
+- **Why:** Formulae §1 counts "sessions using x". We don't know the order of services inside a visit, so this is the safe assumption.
+- **Status:** default.
+
+### B8 · A slot must end by closing time
+- **What:** Candidate starts run from `max(open, ⌈t + lead⌉_G)` to `close − D_b`, and a barber's duty periods must cover the whole interval.
+- **Status:** default (formulae §3.2 made explicit).
+
+## 5. Technical decisions (Milestone 0)
+
+### T1 · Packages and runtimes are pinned
+- **What:** pnpm **10.x** (pinned via `packageManager`), TypeScript **6.0.x**, Node 22.
+- **Why:** The system's corepack (0.24) can't run pnpm 12, whose binary layout changed, so we pin the newest pnpm it supports instead
+  of changing system tools. TypeScript 7 (the native port) is outside the range typescript-eslint supports (`< 6.1`).
+- **Revisit:** when corepack is updated, or typescript-eslint supports TS 7.
+- **Status:** default.
+
+### T2 · `core` has zero runtime dependencies
+- **What:** No date library. Time maths are done in UTC epoch minutes; shop-local conversion uses the built-in `Intl` API. The clock is
+  injected (`now: Date` argument / `Clock` interface); `Date.now()` is banned in core by lint.
+- **Why:** Keeps core pure and testable, and identical in the browser, Node and any future Deno port.
+- **Status:** default.
+
+### T3 · Implementations that need an SDK live outside `core`
+- **What:** `core` holds the `LiveChannel` and `TravelTimeProvider` interfaces plus dependency-free implementations (in-memory live,
+  straight-line travel, and the Routes API via an injected `fetch`). The Supabase Broadcast implementation lives in `packages/db`.
+- **Why:** The brief requires zero framework imports in core, and supabase-js is a framework dependency.
+- **Status:** default.
+
+### T4 · Redis comes in Milestone 2
+- **What:** Holds and locks sit behind a `HoldStore` interface in core with an in-memory implementation for M0. The Redis client is added
+  in M2 with the real booking flow.
+- **Why:** M0 has no booking flow yet. Adding Redis now would be an extra service to run locally with nothing using it.
+- **Status:** default.
+
+### T5 · Design tokens: one file, semantic names, no raw hex anywhere else
+- **What:** `packages/ui/tokens.css` holds (1) the semantic palette variables, (2) the Tailwind v4 `@theme` mapping, and (3) the shadcn
+  variable mapping. A lint rule and a CI script reject hex colours in any other source file. A contrast script fails CI below 4.5:1 for each
+  text/background pair.
+- **Why:** The palette (Barber Pole) and UI direction are provisional. A palette swap must be a one-file edit that can be checked at `/dev/tokens`.
+- **Status:** provisional (the palette) / default (the mechanism).
+
+### T6 · Libraries added beyond the docs
+| Library | Why |
+| --- | --- |
+| `@supabase/ssr` | Cookie-based Supabase auth for the Next.js App Router (server components and server actions need the session) |
+| shadcn defaults (`radix-ui`, `class-variance-authority`, `clsx`, `tailwind-merge`, `lucide-react`) | What shadcn/ui generates; lucide gives icons so status is never colour-only |
+| `@vitest/coverage-v8` | The coverage report for the "core > 90 %" target |
+| `supabase` (CLI, dev dependency) | Not installed on the machine; as a dev dependency every contributor and CI gets the same version |
+| `tsx` | Runs the TypeScript worker in dev (`tsx watch`, architecture §8) |
+
+Not added on purpose: zod (core validates commands by hand), a date library (T2), the Google Maps SDK (`/map` is a list until M1).

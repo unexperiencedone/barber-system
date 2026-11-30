@@ -1,4 +1,9 @@
-# Barber Slot Booking PWA — Formulae & Scheduling Rules (v0.3, decisions D1–D4 reviewed 30 Nov 2026)
+# Barber Slot Booking PWA — Formulae & Scheduling Rules (v0.4, Milestone 0 review 1 Dec 2026)
+
+> **Changelog v0.4 (1 Dec 2026):** add-ons and overruns move a mutable `expected_end` and are never rejected (§2, §3.1, §6);
+> delay ladder boundaries changed to `<10 / 10–<15 / ≥15` with Wait / Shift / Cancel (§5.3); arrival window now relative to
+> `EffectiveStart` with a 15-min late edge, plus the late-customer move rule replacing the old no-show rule (§7); new parameters in §12.
+> Each change is explained (what + why) in `decisions.md` (M0-Q1 … M0-C).
 
 All times are in minutes unless stated. All of these live in `packages/core` and are the **only** place times are calculated.
 Values in `[brackets]` are tunable shop/platform settings with proposed defaults.
@@ -61,6 +66,10 @@ planned_end_new = planned_end_old + ⌈ s_b × base_a ⌉_5
 ```
 (no extra buffer; the original buffer already covers cleanup and payment)
 
+`planned_end` here means the booking's **`expected_end`** (mutable). An add-on is **never rejected**, whether the customer is in the chair
+or not yet started; the booking's sold range `[slot_start, planned_end)` stays as booked, and later bookings adjust through §4 / §4.1
+(decision M0-Q1).
+
 Worked example: Haircut 20 + Beard 10, buffers 5 and 5, `s_b = 1.0`
 → Work = 30, Buffer = 5, D = ⌈35⌉₅ = **35 min**.
 
@@ -87,6 +96,7 @@ Only used once `speed_samples ≥ [10]`; until then `s_b = 1.0`. Only bookings c
 F_b(t) = max( t, E_b )
 ```
 where `E_b` = expected end of the barber's current session (or `t` if free).
+`E_b` is the session's mutable `expected_end` (add-ons and watchdog extensions included).
 If the session is overrunning (`t > E_b`), the watchdog has already extended it: `E_b = t + [5]` (see §6).
 
 ### 3.2 Feasible start times for barber *b*
@@ -189,9 +199,14 @@ Message template: "Quick update: your slot is now {EffectiveStart}. Leave {δ} m
 
 | Predicted delay `δ_k` | Action | Stage |
 | --- | --- | --- |
-| `0 < δ ≤ 10` | Absorbed / reassign (§4.1). No message unless rule (b) fires | 1 |
-| `10 < δ ≤ 15` | "Leave later" message (§5.2) | 1 |
-| `δ > 15` | Stage 1: message + one-tap Cancel. Stage 2: offer alternatives ranked by `Total = T_travel(shop') + max(0, NextFree(shop') − (t + T_travel(shop')))` | 1 / 2 |
+| `0 < δ < 10` | Absorbed / reassign (§4.1). No message unless rule (b) fires | 1 |
+| `10 ≤ δ < 15` | "Leave later" message (§5.2) | 1 |
+| `δ ≥ 15` | Stage 1: message with **Wait** (keep, new time) · **Shift** (closest best slot at the *same shop*, see below) · **Cancel**. Stage 2: also offer other shops ranked by `Total = T_travel(shop') + max(0, NextFree(shop') − (t + T_travel(shop')))` | 1 / 2 |
+
+**Shift (same shop):** the feasible start `c` (§3.2, any barber, `c ≥ ⌈t + lead⌉_G`) minimising `|c − S_k|`. Offered only if
+`|c − S_k| < δ_k` (closer to the original time than waiting); otherwise only Wait / Cancel. (Decisions M0-Q2, M0-A.)
+
+The leave reminder (rule 5.2(b)) is sent once and does not count toward the `[3]` delay-alert cap.
 
 ---
 
@@ -200,13 +215,14 @@ Message template: "Quick update: your slot is now {EffectiveStart}. Leave {δ} m
 For an `in_service` booking with expected end `E`:
 
 ```
-if t > E:   E ← E + [5]      extensions n ← n + 1
+while t > E:  E ← E + [5]    extensions n ← n + 1     // catches up after missed ticks (decision B3)
 if n = [3]: chime on Counter Board: "Is {customer} still in {barber}'s chair?"
 if n = [5] and still unanswered:  pause new instant bookings for that barber
-                                   (bookings starting within the next 60 min)
+                                   (bookings starting within the next [60] min)
+answer = ack_overrun command ("still in chair"), or any of add_service / free_chair / complete (decision B1)
 ```
 
-Auto-close: when the next booking for the same barber is started (`mark_arrived`+`start`), the previous session closes as `completed` with `source = system` and is flagged "payment not logged".
+Auto-close: when the next booking for the same barber is started (`mark_arrived`+`start`), the previous session — if still in the chair (not `billing_pending`) — closes as `completed` with event `source = system` and is flagged `payment_missing` (decision B4).
 
 ---
 
@@ -214,10 +230,12 @@ Auto-close: when the next booking for the same barber is started (`mark_arrived`
 
 | Rule | Formula |
 | --- | --- |
-| Arrival match window | `S_k − [45] ≤ arrived_at ≤ S_k + [20]` |
+| EffectiveStart | `E*_k = max(S_k, P_k)` (the window follows the cascade, decision M0-Q3) |
+| Arrival match window | `E*_k − [45] ≤ arrived_at ≤ E*_k + [15]` |
 | Outside window | Counter handles manually (offer walk-in or next slot) |
 | Geofence (Stage 2 QR) | `haversine(phone, shop) ≤ [150] m` |
-| No-show | if not arrived by `max(S_k, P_k) + [20]` → `no_show`, release the lane, recompute §4 |
+| Late move | if `confirmed` and `t ≥ E*_k + [15]` and `late_moves < [1]` → move to the earliest feasible slot at the **same shop** (§3.2, any barber, `≥ ⌈t + lead⌉_G`), `late_moves += 1`, push "We moved you to {time} · Cancel" (M0-B) |
+| No-show | if `confirmed` and `t ≥ E*_k + [15]` and (`late_moves ≥ [1]` **or** no feasible slot remains today) → `no_show`, release the lane, recompute §4 (M0-B, M0-C) |
 | Late but inside window | Seat when the barber is next free; if this pushes others, they shift via §4 |
 
 ---
@@ -302,10 +320,16 @@ If Vikash had been busy: Amit δ = 10 → rule 5.2(a) fires → "Your slot is no
 | Buffer quick / heavy | 5 / 10–15 min |
 | Alert debounce | 10 min, max 3 alerts |
 | Leave margin m | 3 min |
-| Early / late window | 45 / 20 min |
-| No-show after | effective start + 20 min |
+| Early / late window | 45 / **15** min, relative to EffectiveStart (v0.4) |
+| Late move after / max late moves | EffectiveStart + 15 min / **1** move, then no-show (v0.4) |
+| Delay ladder | message at δ ≥ 10; Wait / Shift / Cancel at δ ≥ 15 (v0.4) |
 | Watchdog chime / pause | after 3 / 5 extensions |
 | Hold TTL | 120 s |
 | Pin green / amber | ≤ 20 / ≤ 60 min |
 | "Free near you" radius / count | 3 km / top 5 |
 | Auto-close look-ahead | no confirmed booking in the next 30 min |
+| Instant-booking pause window | 60 min (watchdog §6) |
+| Reassign tolerance | 5 min (§4.1) |
+| Undo window | 5 s |
+| Barber mutex | 5 s |
+| Travel fallback speed / cache | 15 km/h, rounded up to 5 min / 10 min |

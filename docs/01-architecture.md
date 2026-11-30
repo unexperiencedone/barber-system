@@ -1,4 +1,6 @@
-# Barber Slot Booking PWA — Architecture Design (v0.3, decisions D1–D4 reviewed 30 Nov 2026)
+# Barber Slot Booking PWA — Architecture Design (v0.4, Milestone 0 review 1 Dec 2026)
+
+> v0.4: `expected_end` + extra booking columns, `ack_overrun` command, late-move rule. Full reasoning: `decisions.md`.
 
 Status: **Draft for review.** Nothing here is final until the "Decisions to agree" list at the end is signed off.
 Source of truth for product decisions: the Notion playbook "Barber Slot Booking Platform Product, Stack, Operations and Workflow Playbook".
@@ -133,7 +135,7 @@ auth.users 1──1 profiles 1──* memberships *──1 shops
 | `barber_skills` | `barber_id`, `service_id` | |
 | `services` | `id`, `shop_id`, `name`, `price_paise int`, `base_min int`, `buffer_min int`, `station_type null`, `is_addon_allowed bool` | Money stored in paise |
 | `duty_periods` | `barber_id`, `status` (`on_duty`,`break`,`off`), `starts_at`, `ends_at null` | Today's lanes derive from this |
-| `bookings` | `id`, `shop_id`, `customer_id null`, `barber_id null`, `any_barber bool`, `slot_start timestamptz`, `planned_end timestamptz`, `status` enum, `source` (`app`,`walk_in`,`counter`), `arrived_at`, `started_at`, `ended_at`, `total_paise`, `last_notified_delay_min int default 0` | `customer_id` null for walk-ins |
+| `bookings` | `id`, `shop_id`, `customer_id null`, `barber_id null`, `any_barber bool`, `slot_start timestamptz`, `planned_end timestamptz`, `expected_end timestamptz`, `status` enum, `source` (`app`,`walk_in`,`counter`), `arrived_at`, `started_at`, `ended_at`, `total_paise`, `last_notified_delay_min int default 0` (+ `code`, `customer_name`, `extensions`, `billing_pending`, `payment_missing`, `delay_alerts_sent`, `leave_reminder_sent_at`, `late_moves`, `watchdog_acked_at`: see `decisions.md` §3) | `customer_id` null for walk-ins. `planned_end` = sold time (DB-guarded); `expected_end` = live end (mutable) |
 | `booking_items` | `booking_id`, `service_id`, `price_paise`, `planned_min`, `added_mid_chair bool` | Snapshot of price/time at booking |
 | `payments` | `booking_id`, `amount_paise`, `method` (`upi`,`cash`), `logged_by`, `logged_at` | |
 | `booking_events` | `booking_id`, `from_status`, `to_status`, `actor_id`, `source` (`button`,`voice`,`watchdog`,`system`), `at` | Audit + pilot metrics |
@@ -201,9 +203,10 @@ Customer           Web app (server action)            Redis                  Pos
 | Duty toggle | `set_status(barber, on_duty/break/off, minutes?)` | Recompute lanes + predictions |
 | "I'm here" approve | `mark_arrived(booking)` | `confirmed → arrived` (stays `arrived`; never auto-starts) |
 | Start next (manual tap) | `start(booking, barber)` | `arrived → in_service`. Always a human tap in Stage 1; automate later if pilot data supports it |
-| + Add service | `add_service(booking, service)` | Extends `planned_end`, shows impact first |
+| + Add service | `add_service(booking, service)` | Extends `expected_end`, never rejected (decision M0-Q1); shows impact first |
 | + Walk-in | `walk_in(services, barber?)` | Creates booking `source=walk_in` |
 | Chair free (billing pending) | `free_chair(booking)` | Barber available, payment pending |
+| "Still in chair" (chime answer) | `ack_overrun(booking)` | Stops the 5-extension pause (decision B1) |
 | Paid & Done | `complete(booking, method)` | Payment row + `completed` + receipt |
 
 Every command: validate → write Postgres (txn) → update Redis → broadcast → write `booking_events`. A 5-second Undo issues the inverse command.
@@ -213,7 +216,7 @@ Every command: validate → write Postgres (txn) → update Redis → broadcast 
 2. Watchdog: overrun sessions → extend by 5 min; chime/pause thresholds (Formulae §6).
 3. Recompute predicted starts and delays per lane (Formulae §4).
 4. Alerts: send Web Push where debounce rules say so (Formulae §5).
-5. No-show: mark bookings past the late window (Formulae §7).
+5. Late customers: move once to the next free slot, then no-show (Formulae §7, decisions M0-B / M0-C).
 6. Refresh `live:shop` → map pins and Home "free near you".
 7. Day auto-close: after closing time, close the day once every chair is free and nobody is waiting; hold off while a customer is active or if the owner tapped "Keep day open" (Formulae §9.1).
 
