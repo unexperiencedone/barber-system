@@ -1,0 +1,148 @@
+# Decision tree
+
+How every feature and decision descends from the product promise. Each node has an ID from `decisions.md`
+(D = architecture, M0 = Milestone 0 review, B = build default, T = technical) or a section in `02-formulae.md` (§).
+**Update this file in the same commit as any new decision.**
+
+Legend: `[agreed]` signed off · `[default]` chosen by the build · `[provisional]` expected to change after pilot testing.
+
+## Diagram
+
+```mermaid
+flowchart TD
+  ROOT(["Product promise: tell the customer WHEN TO LEAVE<br/>and seat them on time"])
+
+  ROOT --> SCOPE["Stage 1 thin product<br/>(no voice, QR, failover, speed learning)"]
+  ROOT --> GOLD["Golden rule: only packages/core calculates times"]
+  ROOT --> TIME["Time model"]
+  ROOT --> UI["UI direction A + Counter X [provisional]"]
+  ROOT --> INFRA["Infrastructure"]
+
+  %% ---- Scope
+  SCOPE --> D7["D7 Any barber only"]
+  SCOPE --> D5["D5 Check-in: I'm here + counter approve"]
+  SCOPE --> MANUAL["Start next is a manual tap"]
+  SCOPE --> SB["s_b = 1.0 (no speed learning)"]
+  D7 --> REASSIGN["§4.1 Reassign before shift"]
+  D7 --> B2["B2 Walk-in with chosen barber is never moved"]
+  MANUAL --> B4["B4 Start auto-closes a forgotten session,<br/>not a billing-pending one"]
+  D5 --> Q3
+
+  %% ---- Golden rule
+  GOLD --> T2["T2 core: zero deps, injected clock, UTC"]
+  GOLD --> CMDS["Typed commands (UI / worker / AI only call these)"]
+  GOLD --> T3["T3 SDK implementations live outside core"]
+  T3 --> D1["D1 live adapter -> Supabase Broadcast"]
+  T3 --> D6["D6 travel: Routes API, straight-line fallback"]
+  CMDS --> B1["B1 ack_overrun (answer the chime)"]
+  CMDS --> UNDO["5-s Undo = inverse command"]
+
+  %% ---- Time model
+  TIME --> D4["D4 10-min start grid, 5-min durations"]
+  D4 --> DUR["§2 Duration = ceil5(work + max buffer)"]
+  D4 --> SLOTS["§3 Feasible slots"]
+  DUR --> B6["B6 Facial buffer 10"]
+  SLOTS --> CAP["§1 Lanes = min(barbers, chairs) + stations"]
+  CAP --> B7["B7 Station busy for the whole booking"]
+  SLOTS --> B8["B8 Slot must end by close"]
+  SLOTS --> NEAR["§3.5 Free near you: Score = travel + margin + wait"]
+  D6 --> NEAR
+  NEAR --> HERO["Home hero card (best slot per tile)"]
+
+  TIME --> Q1["M0-Q1 Add-ons never rejected:<br/>mutable expected_end"]
+  Q1 --> DBG["DB no_barber_overlap guards SOLD time only"]
+  Q1 --> PRED["§4 Predict cascade P_k, delay δ"]
+  REASSIGN --> PRED
+  Q1 --> WD["§6 Watchdog: +5 min, chime 3, pause 5"]
+  WD --> B3["B3 Catch up after missed ticks"]
+  WD --> B1
+  WD --> B4
+  PRED --> Q2["M0-Q2 Ladder: <10 absorb · 10–15 leave later ·<br/>≥15 Wait / Shift / Cancel"]
+  Q2 --> QA["M0-A Shift = closest slot, same shop only"]
+  PRED --> LEAVE["§5.1 Time to leave"]
+  D6 --> LEAVE
+  LEAVE --> B5["B5 Leave reminder outside the 3-alert cap"]
+  LEAVE --> TRACKER["A2 Tracker countdown ring"]
+  PRED --> Q3["M0-Q3 Arrival window follows EffectiveStart"]
+  Q3 --> QB["M0-B Late > 15 min: move once, then no-show"]
+  QB --> QC["M0-C No slot left today: no-show"]
+  TIME --> CLOSE["§9.1 Day auto-close: AllFree ∧ NoLine ∧ ¬Held"]
+
+  %% ---- UI
+  UI --> T5["T5 One tokens file, no raw hex, contrast ≥ 4.5"]
+  T5 --> PAL["Palette 3 · Barber Pole [provisional]"]
+  T5 --> DEVT["/dev/tokens check page"]
+  UI --> HERO
+  UI --> TRACKER
+  UI --> LANES["Counter Board X: lane tile per barber"]
+  UI --> UNDEC["Undecided settings: language, dark mode,<br/>haptics/chimes, app name"]
+
+  %% ---- Infra
+  INFRA --> D8["D8 pnpm + Turborepo monorepo"]
+  INFRA --> D2["D2 Separate 60-s Node worker"]
+  INFRA --> D3["D3 Auth: browse free; Google at booking; staff OTP"]
+  INFRA --> T4["T4 Redis in M2 (HoldStore interface now)"]
+  D8 --> T1["T1 pnpm 10, TypeScript 6"]
+  D2 --> WD
+  D2 --> PRED
+  D2 --> QB
+  D2 --> CLOSE
+  T4 --> SLOTS
+```
+
+## Text tree
+
+```
+Product promise: tell the customer when to leave, and seat them on time
+├── Stage 1 thin product                                      [agreed]
+│   ├── D7 Any barber only                                    [agreed]
+│   │   ├── §4.1 Reassign before shift ──────────────┐
+│   │   └── B2 Walk-in with chosen barber never moved [default]
+│   ├── D5 I'm here + counter approve                         [agreed] ──► M0-Q3
+│   ├── Start next is a manual tap                            [agreed]
+│   │   └── B4 Start auto-closes a forgotten session          [default]
+│   └── s_b = 1.0, no speed learning                          [agreed]
+├── Golden rule: only core calculates times                   [agreed]
+│   ├── T2 Zero deps, injected clock, UTC inside              [default]
+│   ├── Typed commands (set_status … complete, undo)
+│   │   ├── B1 ack_overrun                                    [default]
+│   │   └── 5-s Undo = inverse command
+│   └── T3 SDK implementations outside core                   [default]
+│       ├── D1 live adapter → Supabase Broadcast              [agreed]
+│       └── D6 travel → Routes API / straight-line fallback   [agreed] ──► §3.5, §5.1
+├── Time model
+│   ├── D4 10-min grid, 5-min durations                       [agreed]
+│   │   ├── §2 Duration ── B6 Facial buffer 10                [default]
+│   │   └── §3 Feasible slots
+│   │       ├── §1 Lanes + stations ── B7 station whole booking [default]
+│   │       ├── B8 Slot must end by close                     [default]
+│   │       └── §3.5 Free near you ──► Home hero card
+│   ├── M0-Q1 Add-ons never rejected, mutable expected_end    [agreed]
+│   │   ├── DB constraint guards sold time only
+│   │   ├── §6 Watchdog ── B3 catch-up · B1 · B4              [default]
+│   │   └── §4 Predict cascade (P_k, δ) ◄────────────────────┘
+│   │       ├── M0-Q2 Ladder <10 / 10–15 / ≥15                [agreed]
+│   │       │   └── M0-A Shift = same shop only               [agreed]
+│   │       ├── §5.1 Time to leave ── B5 reminder not capped  [default]
+│   │       │   └── A2 Tracker countdown ring
+│   │       └── M0-Q3 Arrival window on EffectiveStart        [agreed]
+│   │           └── M0-B Late >15: move once, then no-show    [agreed]
+│   │               └── M0-C No slot today → no-show          [agreed]
+│   └── §9.1 Day auto-close (AllFree ∧ NoLine ∧ ¬Held)        [agreed]
+├── UI: Direction A + Counter X                               [provisional]
+│   ├── T5 One tokens file, no raw hex, contrast ≥ 4.5        [default]
+│   │   ├── Palette 3 · Barber Pole                           [provisional]
+│   │   └── /dev/tokens check page
+│   ├── Home hero, Tracker ring, Lane tiles
+│   └── Undecided settings: language, dark mode, haptics, name [default]
+└── Infrastructure
+    ├── D8 pnpm + Turborepo ── T1 pnpm 10, TS 6               [agreed / default]
+    ├── D2 60-s worker ──► Watchdog, Predict, Late move, Day close [agreed]
+    ├── D3 Auth: browse free, Google at booking, staff OTP    [agreed]
+    └── T4 Redis in M2, HoldStore interface now               [default] ──► §3 slots (holds)
+```
+
+## How to read a change
+
+Follow the arrows down. Changing a node can affect everything below it. Example: changing **D4** (the grid) changes
+durations, slots, Free near you and the hero card. Changing **M0-Q1** changes the DB constraint, the watchdog, predict and every alert.
