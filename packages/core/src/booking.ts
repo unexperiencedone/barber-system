@@ -36,3 +36,9 @@ export const stationsFor = (services: Service[]): string[] => [
 
 export const canDo = (skills: string[], serviceIds: string[]): boolean =>
   serviceIds.every((id) => skills.includes(id));
+
+/** The same state without one booking (to look for a different slot for it). */
+export const without = (state: ShopState, bookingId: string): ShopState => ({
+  ...state,
+  bookings: state.bookings.filter((x) => x.id !== bookingId),
+});

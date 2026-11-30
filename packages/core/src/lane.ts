@@ -45,3 +45,7 @@ export function predictLane(state: ShopState, barberId: string, now: Instant, p:
 
 export const predictAllLanes = (state: ShopState, now: Instant, p: Params = defaultParams): Prediction[] =>
   state.barbers.flatMap((b) => predictLane(state, b.id, now, p));
+
+/** EffectiveStart_k = max(S_k, P_k): the time we tell the customer (alerts, arrival window). */
+export const effectiveStart = (slotStart: Instant, pred: Prediction | undefined): Instant =>
+  Math.max(slotStart, pred?.start ?? slotStart);
