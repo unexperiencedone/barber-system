@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { counterView, trackerView } from '../src/views';
+import { at, booking, breakFor, hhmm, inChairSince, onDuty, shopState } from './fixtures';
+
+describe('trackerView (A2)', () => {
+  it('on time: leave at slot − travel − margin, minutes until leave', () => {
+    const b = {
+      ...booking({ barberId: 'raju', start: '16:50', min: 35, services: ['haircut', 'beard'] }),
+      travelMin: 8,
+    };
+    const v = trackerView(shopState({ bookings: [b] }), b.id, at('16:28'))!;
+    expect([hhmm(v.effectiveStart), v.delayMin, v.action, hhmm(v.leaveAt!), v.minutesUntilLeave]).toEqual([
+      '16:50',
+      0,
+      'none',
+      '16:39',
+      11,
+    ]);
+    expect(v.services).toEqual(['haircut', 'beard']);
+    expect(v.barberName).toBe('raju');
+  });
+
+  it('running late: delay, ladder action and a later leave time; null travel → no leave time', () => {
+    const b = { ...booking({ barberId: 'raju', start: '16:20', min: 25 }), anyBarber: false };
+    const s = shopState({
+      barbers: ['raju'],
+      bookings: [inChairSince({ barberId: 'raju', start: '15:40', end: '16:30' }), b],
+    });
+    const v = trackerView(s, b.id, at('16:00'))!;
+    expect([hhmm(v.effectiveStart), v.delayMin, v.action, v.leaveAt, v.minutesUntilLeave]).toEqual([
+      '16:30',
+      10,
+      'leave_later',
+      null,
+      null,
+    ]);
+    expect(trackerView(s, 'nope', at('16:00'))).toBeNull();
+  });
+
+  it('a booking already in the chair has no prediction and no shift', () => {
+    const b = inChairSince({ barberId: 'raju', start: '15:40', end: '16:30' });
+    expect(trackerView(shopState({ bookings: [b] }), b.id, at('16:00'))).toMatchObject({
+      delayMin: 0,
+      shift: null,
+    });
+  });
+});
+
+describe('counterView (X lane tiles)', () => {
+  it('lanes: in chair with minutes left, free with next, break with back-in, off', () => {
+    const rahul = {
+      ...inChairSince({ barberId: 'raju', start: '15:40', end: '16:08' }),
+      customerName: 'Rahul',
+    };
+    const amit = {
+      ...booking({ barberId: 'vikash', start: '16:20', min: 25 }),
+      customerName: 'Amit',
+      status: 'arrived' as const,
+    };
+    const s = shopState({
+      barbers: ['raju', 'vikash', 'aman', 'sohan'],
+      duty: [
+        onDuty('raju'),
+        onDuty('vikash'),
+        onDuty('aman'),
+        breakFor('aman', '15:50', '16:12'),
+        onDuty('sohan', '09:00', '12:00'),
+      ],
+      bookings: [rahul, amit],
+    });
+    const v = counterView(s, at('16:00'));
+    expect(v.lanes.map((l) => [l.name, l.status])).toEqual([
+      ['raju', 'in_chair'],
+      ['vikash', 'free'],
+      ['aman', 'break'],
+      ['sohan', 'off'],
+    ]);
+    expect(v.lanes[0]!.session).toMatchObject({ customerName: 'Rahul', minutesLeft: 8, needsAnswer: false });
+    expect(v.lanes[1]!.next).toMatchObject({ customerName: 'Amit', start: at('16:20'), arrived: true });
+    expect(v.lanes[2]!.backInMin).toBe(12);
+    expect(v.upcoming.map((u) => [u.customerName, u.barberName])).toEqual([['Amit', 'vikash']]);
+  });
+
+  it('check-in requests, billing pending and the watchdog chime', () => {
+    const asked = {
+      ...booking({ barberId: 'raju', start: '16:50', min: 25 }),
+      customerName: 'Amit',
+      checkinRequestedAt: at('16:30'),
+    };
+    const billing = {
+      ...inChairSince({ barberId: 'vikash', start: '15:40', end: '16:00' }),
+      billingPending: true,
+      customerName: 'Neha',
+    };
+    const ghost = { ...inChairSince({ barberId: 'raju', start: '15:00', end: '16:15' }), extensions: 3 };
+    const v = counterView(shopState({ bookings: [asked, billing, ghost] }), at('16:31'));
+    expect(v.checkins.map((c) => c.customerName)).toEqual(['Amit']);
+    expect(v.lanes[1]!.billingPending).toEqual([
+      { bookingId: billing.id, customerName: 'Neha', totalPaise: 15000 },
+    ]);
+    expect(v.lanes[1]!.status).toBe('free');
+    expect(v.lanes[0]!.session).toMatchObject({ needsAnswer: true, minutesLeft: 4 }); // overrun → extended to 16:35
+  });
+});

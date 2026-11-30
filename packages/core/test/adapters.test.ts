@@ -93,12 +93,10 @@ describe('travel (D6)', () => {
     expect((await createTravel({ now: () => 0 }).estimate(kakadeo, [shop])).get('style')!.source).toBe(
       'straight_line',
     );
-    const fetch = vi
-      .fn()
-      .mockResolvedValue({
-        ok: true,
-        json: async () => [{ destinationIndex: 0, duration: '60s', condition: 'ROUTE_EXISTS' }],
-      });
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [{ destinationIndex: 0, duration: '60s', condition: 'ROUTE_EXISTS' }],
+    });
     const t = createTravel({ apiKey: 'k', fetch, now: () => 0, params: withParams() });
     expect((await t.estimate(kakadeo, [shop])).get('style')).toEqual({
       minutes: 1,
