@@ -1,0 +1,34 @@
+{
+  "name": "barber-slot-booking",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test && pnpm check:contrast",
+    "test:coverage": "turbo run test:coverage",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint && pnpm check:hex",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check:hex": "node scripts/check-hex.mjs",
+    "check:contrast": "pnpm --filter @barber/ui check:contrast",
+    "db:start": "pnpm --filter @barber/db start",
+    "db:reset": "pnpm --filter @barber/db reset",
+    "db:test": "pnpm --filter @barber/db test:db",
+    "db:types": "pnpm --filter @barber/db types"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "^22.20.7",
+    "eslint": "9.39.5",
+    "prettier": "3.10.1",
+    "turbo": "2.11.13",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}
