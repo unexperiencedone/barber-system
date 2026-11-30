@@ -1,0 +1,19 @@
+{
+  "name": "@barber/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure scheduling and domain logic. The ONLY place times are calculated.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.1.2",
+    "vitest": "5.1.2"
+  }
+}
