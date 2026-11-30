@@ -6,13 +6,7 @@ import local from './scripts/eslint-plugin-local.mjs';
 
 export default tseslint.config(
   {
-    ignores: [
-      '**/node_modules/**',
-      '**/.next/**',
-      '**/dist/**',
-      '**/coverage/**',
-      '**/*.d.ts',
-    ],
+    ignores: ['**/node_modules/**', '**/.next/**', '**/dist/**', '**/coverage/**', '**/*.d.ts'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

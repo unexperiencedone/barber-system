@@ -33,11 +33,16 @@ flowchart TD
   GOLD --> CMDS["Typed commands (UI / worker / AI only call these)"]
   GOLD --> T3["T3 SDK implementations live outside core"]
   T3 --> D1["D1 live adapter -> Supabase Broadcast"]
+  D1 --> T9["T9 Public channels, ids only (private in M2)"]
   T3 --> D6["D6 travel: Routes API, straight-line fallback"]
   CMDS --> B1["B1 ack_overrun (answer the chime)"]
   CMDS --> UNDO["5-s Undo = inverted row changes"]
   CMDS --> B10["B10 Extra commands: check_in, cancel, move, no-show, watchdog"]
   CMDS --> B9["B9 Walk-ins seated on 5-min steps"]
+  CMDS --> T16["T16 Persisting Change[] arrives in M1"]
+  GOLD --> T13["T13 Screens show core view-models"]
+  T13 --> TRACKER
+  T13 --> LANES
 
   %% ---- Time model
   TIME --> D4["D4 10-min start grid, 5-min durations"]
@@ -74,6 +79,7 @@ flowchart TD
   UI --> T5["T5 One tokens file, no raw hex, contrast ≥ 4.5"]
   T5 --> PAL["Palette 3 · Barber Pole [provisional]"]
   T5 --> DEVT["/dev/tokens check page"]
+  T5 --> T14["T14 Manifest, theme-color, icon read tokens.css"]
   UI --> HERO
   UI --> TRACKER
   UI --> LANES["Counter Board X: lane tile per barber"]
@@ -85,6 +91,14 @@ flowchart TD
   INFRA --> D3["D3 Auth: browse free; Google at booking; staff OTP"]
   INFRA --> T4["T4 Redis in M2 (HoldStore interface now)"]
   D8 --> T1["T1 pnpm 10, TypeScript 6"]
+  D8 --> T12["T12 One root .env, Supabase CLI 3"]
+  D3 --> T7["T7 Masking RPC shop_day_state for signed-out browsing"]
+  T7 --> NEAR
+  D3 --> T8["T8 Shop row editable by owner only (UPI id)"]
+  D3 --> T10["T10 Dev-only demo sign-in"]
+  D3 --> T11["T11 Seed builds a live day around seed time"]
+  D2 --> T15["T15 Process open shops + 60 min after close"]
+  T15 --> CLOSE
   D2 --> WD
   D2 --> PRED
   D2 --> QB
@@ -106,13 +120,16 @@ Product promise: tell the customer when to leave, and seat them on time
 │   └── s_b = 1.0, no speed learning                          [agreed]
 ├── Golden rule: only core calculates times                   [agreed]
 │   ├── T2 Zero deps, injected clock, UTC inside              [default]
+│   ├── T13 Screens show core view-models ──► Tracker, Lane tiles [default]
 │   ├── Typed commands (set_status … complete, undo)
 │   │   ├── B1 ack_overrun                                    [default]
 │   │   ├── 5-s Undo = inverted row changes
 │   │   ├── B9 Walk-ins seated on 5-min steps                 [default]
-│   │   └── B10 Extra commands (check_in, cancel, move…)      [default]
+│   │   ├── B10 Extra commands (check_in, cancel, move…)      [default]
+│   │   └── T16 Persisting Change[] arrives in M1             [default]
 │   └── T3 SDK implementations outside core                   [default]
 │       ├── D1 live adapter → Supabase Broadcast              [agreed]
+│       │   └── T9 Public channels, ids only (private in M2)  [default]
 │       └── D6 travel → Routes API / straight-line fallback   [agreed] ──► §3.5, §5.1
 ├── Time model
 │   ├── D4 10-min grid, 5-min durations                       [agreed]
@@ -136,13 +153,20 @@ Product promise: tell the customer when to leave, and seat them on time
 ├── UI: Direction A + Counter X                               [provisional]
 │   ├── T5 One tokens file, no raw hex, contrast ≥ 4.5        [default]
 │   │   ├── Palette 3 · Barber Pole                           [provisional]
-│   │   └── /dev/tokens check page
+│   │   ├── /dev/tokens check page
+│   │   └── T14 Manifest, theme-color, icon read tokens.css   [default]
 │   ├── Home hero, Tracker ring, Lane tiles
 │   └── Undecided settings: language, dark mode, haptics, name [default]
 └── Infrastructure
     ├── D8 pnpm + Turborepo ── T1 pnpm 10, TS 6               [agreed / default]
+    │   └── T12 One root .env, Supabase CLI 3                 [default]
     ├── D2 60-s worker ──► Watchdog, Predict, Late move, Day close [agreed]
+    │   └── T15 Open shops + 60 min after close ──► §9.1      [default]
     ├── D3 Auth: browse free, Google at booking, staff OTP    [agreed]
+    │   ├── T7 Masking RPC for signed-out browsing ──► §3.5   [default]
+    │   ├── T8 Shop row owner-only (UPI id)                   [default]
+    │   ├── T10 Dev-only demo sign-in                         [default]
+    │   └── T11 Seed builds a live day around seed time       [default]
     └── T4 Redis in M2, HoldStore interface now               [default] ──► §3 slots (holds)
 ```
 

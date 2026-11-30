@@ -251,12 +251,12 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
 
 ### T2 · `core` has zero runtime dependencies
 - **What:** No date library. Time maths are done in UTC epoch minutes; shop-local conversion uses the built-in `Intl` API. The clock is
-  injected (`now: Date` argument / `Clock` interface); `Date.now()` is banned in core by lint.
+  injected (`now: Instant` epoch-ms argument / `Clock` interface); `Date.now()` and `new Date()` are banned in core by lint.
 - **Why:** Keeps core pure and testable, and identical in the browser, Node and any future Deno port.
 - **Status:** default.
 
 ### T3 · Implementations that need an SDK live outside `core`
-- **What:** `core` holds the `LiveChannel` and `TravelTimeProvider` interfaces plus dependency-free implementations (in-memory live,
+- **What:** `core` holds the `Live` and `TravelTimeProvider` interfaces plus dependency-free implementations (in-memory live,
   straight-line travel, and the Routes API via an injected `fetch`). The Supabase Broadcast implementation lives in `packages/db`.
 - **Why:** The brief requires zero framework imports in core, and supabase-js is a framework dependency.
 - **Status:** default.
@@ -282,5 +282,80 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
 | `@vitest/coverage-v8` | The coverage report for the "core > 90 %" target |
 | `supabase` (CLI, dev dependency) | Not installed on the machine; as a dev dependency every contributor and CI gets the same version |
 | `tsx` | Runs the TypeScript worker in dev (`tsx watch`, architecture §8) |
+| `@supabase/supabase-js` | The Supabase client itself (db package, web, worker) |
+| `@serwist/turbopack`, `serwist`, `esbuild` | Serwist's integration for Next 16's default bundler (Turbopack); esbuild bundles the service worker |
+| `server-only` | Build error if a server data module is ever imported into browser code |
+| `eslint-config-next` | Next.js lint rules (core-web-vitals), scoped to `apps/web` |
 
-Not added on purpose: zod (core validates commands by hand), a date library (T2), the Google Maps SDK (`/map` is a list until M1).
+Not added on purpose: zod (core validates commands by hand), a date library (T2), the Google Maps SDK (`/map` is a list until M2, the customer flow).
+
+### T7 · Signed-out browsing reads a shop's day through a masking RPC
+- **What:** `shop_day_state(shop, from, to)` (security definer) returns everything core needs for one shop and day: hours,
+  stations, services, barbers, duty and bookings. Other customers' name, code, id and travel time are blanked unless the caller
+  is that shop's staff or the booking's own customer. `shops_near(lat, lng, radius)` is the PostGIS radius search.
+  Neither anonymous visitors nor customers can `select` other people's bookings.
+- **Why:** D3 says browsing needs no account, but free slots and the hero card need every booking's times. Exposing the bookings
+  table would leak who is booked when. One RPC also makes a single round trip per shop.
+- **Rejected:** a public view (it can't vary masking by caller); computing slots in SQL (breaks the golden rule).
+- **Where:** `packages/db/supabase/migrations/…_rls.sql`, `packages/db/src/state.ts`; pgTAP checks the masking.
+- **Status:** default.
+
+### T8 · Only the owner (or super admin) can edit a shop's row
+- **What:** `shops` updates are owner-only; managers can't change shop details in Stage 1.
+- **Why:** The row holds the UPI id, which §6 makes owner-only, and Postgres RLS can't restrict single columns for update.
+- **Revisit:** if managers need to change opening hours, move hours into their own table with manager write access.
+- **Status:** default.
+
+### T9 · Realtime channels are public in Stage 1 and carry ids only
+- **What:** `shop:{id}` and `booking:{id}` Broadcast channels need no auth. Events carry ids and a timestamp, never names or
+  times; clients refetch what they show through RLS.
+- **Why:** Private channels need RLS on `realtime.messages` plus token refresh in every client. Since payloads carry nothing
+  sensitive, the M0 risk is low.
+- **Revisit:** Milestone 2 (Web Push), when private channels and RLS on `realtime.messages` arrive.
+- **Status:** default.
+
+### T10 · Dev-only demo sign-in
+- **What:** `/login` shows buttons for the seeded users (customer, owner, manager, Raju, admin; password `demo-password`) only when
+  `NEXT_PUBLIC_ENABLE_DEMO_LOGIN=true` and not in a production build. Staff can also use the local test phone numbers (code 123456).
+- **Why:** Google OAuth and SMS need real credentials. Without demo users, the tracker and counter can't be tried locally.
+- **Status:** default (development only).
+
+### T11 · The seed builds a live demo day around the moment it runs
+- **What:** Today's opening window, duty, break and bookings are placed relative to the seed time (window = now −3 h … +9 h);
+  other days use 09:00–21:00. `pnpm db:reset` makes a fresh demo day.
+- **Why:** Development happens at all hours (including after midnight IST). Fixed hours would show "closed" screens most of the time.
+- **Status:** default (seed only).
+
+### T12 · One `.env` at the repo root; Supabase CLI 3
+- **What:** Web, worker and the Supabase CLI all read the root `.env`. The CLI goes through `packages/db/scripts/supabase.sh`, which
+  loads it first. CLI 3 uses `supabase/config.jsonc`. Keys follow Supabase's current names: publishable key (browser) and secret key
+  (worker only).
+- **Why:** One file to fill in. The Google and SMS settings in the CLI config come from the same values the app uses.
+- **Status:** default.
+
+### T13 · Screens show core view-models and never compute times
+- **What:** `trackerView` (A2) and `counterView` (X) in core return ready-to-show numbers: effective start, delay, ladder action,
+  leave-at, minutes until leave, minutes left in the chair, break "back in", and the watchdog question. `apps/web/lib/data.ts` only
+  wires `@barber/db` loads into core calls. `lib/format.ts` only formats.
+- **Why:** The golden rule. It also makes every number on a screen unit-testable without a browser.
+- **Status:** default.
+
+### T14 · Tokens reach non-CSS places by reading `tokens.css` on the server
+- **What:** The manifest colours, `<meta name="theme-color">` and the app icon read values from `tokens.css` at runtime
+  (`apps/web/lib/tokens.ts`). The icon is drawn from tokens at `/icons/[size]`, because image files would hold raw colours.
+- **Why:** Keeps T5's single source truly single, including for places that can't use CSS variables.
+- **Rejected:** a Turbopack `?raw` text import (Turbopack won't load a CSS file as text); a generated JSON (an extra build step that can go stale).
+- **Status:** default.
+
+### T15 · The worker processes a shop while it is open and for 60 minutes after closing
+- **What:** Each tick selects active shops whose opening interval contains now, or ended less than 60 minutes ago.
+  M0 only logs them.
+- **Why:** Overruns, billing and day auto-close (§9.1) happen after the last slot, so the tick must keep running past closing.
+- **Status:** default.
+
+### T16 · Command results are persisted from Milestone 1
+- **What:** In M0, core's `execute` returns `Change[]` + `BookingEvent`s, but nothing writes them to Postgres yet. M1 adds one
+  server action that applies the changes in a transaction and publishes the live event.
+- **Why:** M0's scope is "screens render seeded data". Writing commands needs the Counter Board interactions designed in M1.
+- **Status:** default.
+

@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    env:
+      # Build-time placeholders only; the build never calls Supabase.
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint # ESLint (incl. raw-colour + wall-clock rules) and the repo-wide hex scan
+      - run: pnpm format:check
+      - run: pnpm test # unit tests, core coverage ≥ 90 %, contrast ≥ 4.5:1
+      - run: pnpm --filter @barber/web build
+
+  db:
+    name: Database (migrations, seed, pgTAP, types)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Migrations + seed apply on start; only the services the tests need are started.
+      - run: pnpm --filter @barber/db start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,storage-api,realtime
+      - run: pnpm db:test # incl. "an overlapping booking for the same barber is rejected"
+      - name: Generated types match the schema
+        run: pnpm db:types && git diff --exit-code packages/db/src/database.types.ts

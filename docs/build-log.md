@@ -93,3 +93,10 @@ Decisions are explained in full in `decisions.md`; this log says *when* and *whe
 - `tsx watch` process with the root `.env`; every `WORKER_TICK_MS` (60 s) it loads active shops with the secret key
   and logs which ones this tick would process: open now, or closed less than 60 min ago (overruns and auto-close
   still need the tick). `shopsToProcess` is pure and unit-tested; the per-shop work arrives in Milestone 3.
+
+### Step 7 · CI, README, decisions
+- `.github/workflows/ci.yml`: job `check` (typecheck, lint + hex scan, format, tests incl. coverage and contrast, web build)
+  and job `db` (Supabase start, migrations + seed, pgTAP, generated-types drift check). No git remote yet, so CI hasn't
+  run on GitHub; every step passes locally.
+- turbo: `PORT` and `WORKER_TICK_MS` pass through to `pnpm dev` (strict env mode dropped them).
+- decisions.md T7–T16 and the decision tree updated for the db, web and worker choices.
