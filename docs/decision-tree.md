@@ -99,8 +99,10 @@ flowchart TD
   T7 --> NEAR
   D3 --> T8["T8 Shop row editable by owner only (UPI id)"]
   T8 --> QE["M0-E Opening hours: owner only"]
-  D3 --> QF["M0-F Dashboards per role + privilege list [draft]"]
+  D3 --> QF["M0-F Dashboards per role + one privilege list"]
   QF --> LANES
+  QF --> NOMONEY["Barbers see work, never money"]
+  QE --> QI["M0-I UPI: staff confirm · M1 code-tagged QR · gateway with prepay"]
   D8 --> T17["T17 Migrations edited in place until first deploy"]
   D3 --> T10["T10 Dev-only demo sign-in"]
   D3 --> T11["T11 Seed builds a live day around seed time"]
@@ -176,8 +178,10 @@ Product promise: tell the customer when to leave, and seat them on time
     ├── D3 Auth: browse free, Google at booking, staff OTP    [agreed]
     │   ├── T7 Masking RPC for signed-out browsing ──► §3.5   [default]
     │   ├── T8 Shop row owner-only (UPI id)                   [agreed]
-    │   │   └── M0-E Opening hours: owner only                [agreed]
-    │   ├── M0-F Dashboards per role + privilege list ──► Lanes [draft]
+    │   │   ├── M0-E Opening hours: owner only                [agreed]
+    │   │   └── M0-I UPI: staff confirm; M1 QR; gateway later  [agreed]
+    │   ├── M0-F Dashboards per role + one privilege list ──► Lanes [agreed]
+    │   │   └── Barbers see their work, never money           [agreed]
     │   ├── T10 Dev-only demo sign-in                         [default]
     │   └── T11 Seed builds a live day around seed time       [default]
     └── T4 Redis in M2, HoldStore interface now               [default] ──► §3 slots (holds)

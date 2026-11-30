@@ -1,5 +1,12 @@
+import { scopeOf } from '@barber/core';
+import { NotAllowed } from '@/components/not-allowed';
 import { Placeholder } from '@/components/placeholder';
-export const metadata = { title: 'Day' };
-export default function Day() {
-  return <Placeholder title="Day: duty, breaks, close day" milestone="Milestone 1" />;
+import { currentActor } from '@/lib/access';
+
+export const metadata = { title: 'Duty' };
+
+export default async function Page({ params }: { params: Promise<{ shopId: string }> }) {
+  const actor = (await currentActor((await params).shopId))!;
+  if (!(scopeOf(actor, 'duty.edit') === 'all')) return <NotAllowed />;
+  return <Placeholder title="Duty: everyone's shifts and breaks, close day" milestone="Milestone 1" />;
 }

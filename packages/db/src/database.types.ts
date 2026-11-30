@@ -605,6 +605,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      booking_barber: { Args: { p_booking_id: string }; Returns: string };
       booking_shop: { Args: { p_booking_id: string }; Returns: string };
       gen_booking_code: { Args: Record<PropertyKey, never>; Returns: string };
       has_role: {
@@ -612,6 +613,7 @@ export type Database = {
         Returns: boolean;
       };
       is_my_booking: { Args: { p_booking_id: string }; Returns: boolean };
+      is_my_lane: { Args: { p_booking_id: string }; Returns: boolean };
       is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       my_barber_id: { Args: { p_shop_id: string }; Returns: string };
       shop_day_state: { Args: { p_from: string; p_shop_id: string; p_to: string }; Returns: Json };

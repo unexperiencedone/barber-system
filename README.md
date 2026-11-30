@@ -41,12 +41,13 @@ times use the straight-line fallback (15 km/h, rounded up to 5 min).
 
 ### Try the screens
 
-| Screen             | URL                                                  | Sign in as                                                   |
-| ------------------ | ---------------------------------------------------- | ------------------------------------------------------------ |
-| Home (Direction A) | `/`                                                  | anyone (signed out works; signed in shows Previous bookings) |
-| Tracker (A2)       | `/b/55555555-0000-0000-0000-000000000001`            | **customer**                                                 |
-| Counter Board (X)  | `/shop/11111111-0000-0000-0000-000000000001/counter` | **owner**, **manager** or **raju**                           |
-| Design tokens      | `/dev/tokens`                                        | anyone (development only)                                    |
+| Screen             | URL                                                  | Sign in as                                                               |
+| ------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------ |
+| Home (Direction A) | `/`                                                  | anyone (signed out works; signed in shows Previous bookings)             |
+| Tracker (A2)       | `/b/55555555-0000-0000-0000-000000000001`            | **customer**                                                             |
+| Counter Board (X)  | `/shop/11111111-0000-0000-0000-000000000001/counter` | **owner**, **manager** or **raju** (Raju: own lane only)                 |
+| Staff dashboards   | `/staff` (sends each role to its own)                | **owner** / **manager** → shop, **raju** → My day, **admin** → All shops |
+| Design tokens      | `/dev/tokens`                                        | anyone (development only)                                                |
 
 `/login` has dev-only demo buttons (seeded users, password `demo-password`). Staff phone OTP also works locally with
 the test numbers `+91 90000 00001` (owner), `…02` (manager) and `…03` (Raju), code `123456`. Google sign-in needs

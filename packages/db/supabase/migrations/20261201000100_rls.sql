@@ -1,7 +1,10 @@
 -- Row-level security (architecture §6). Every table is filtered through memberships via has_role().
+-- Mirrors the privilege list in packages/core/src/access.ts (decision M0-F); change both together.
 --   Customers: read active shops / services / barber names; read and write only their own bookings.
---   Barber:    read own shop; update only own duty periods and own in-service bookings.
---   Manager/Owner: full read/write within their shop; owner only for prices, staff and UPI.
+--   Barber:    read own shop; act only on their own lane (start, add-on, paid & done, approve check-in,
+--              walk-ins into their lane, own breaks). Never reads payments or day totals.
+--   Manager:   the whole counter and day close; no shop settings.
+--   Owner:     everything in their shop, incl. prices, staff, UPI id and opening hours (M0-E).
 --   Super admin: everything.
 
 -- ------------------------------------------------------------------ helpers
@@ -33,6 +36,18 @@ $$;
 create function public.booking_shop(p_booking_id uuid) returns uuid
 language sql stable security definer set search_path = '' as $$
   select b.shop_id from public.bookings b where b.id = p_booking_id;
+$$;
+
+/** Lane (barber) of a booking, for barber-scoped policies on child tables. */
+create function public.booking_barber(p_booking_id uuid) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select b.barber_id from public.bookings b where b.id = p_booking_id;
+$$;
+
+/** True if the signed-in barber owns the lane this booking is in. */
+create function public.is_my_lane(p_booking_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.booking_barber(p_booking_id) = public.my_barber_id(public.booking_shop(p_booking_id));
 $$;
 
 create function public.is_my_booking(p_booking_id uuid) returns boolean
@@ -109,12 +124,15 @@ create policy bookings_read on public.bookings for select to authenticated
 create policy bookings_customer_insert on public.bookings for insert to authenticated
   with check (customer_id = (select auth.uid()) and source = 'app' and status = 'confirmed');
 create policy bookings_staff_insert on public.bookings for insert to authenticated
-  with check (public.has_role(shop_id, '{owner,manager}'));
+  with check (
+    public.has_role(shop_id, '{owner,manager}')
+    or (source = 'walk_in' and barber_id = public.my_barber_id(shop_id)) -- a barber's walk-in, own lane
+  );
 create policy bookings_update on public.bookings for update to authenticated
   using (
     customer_id = (select auth.uid())
     or public.has_role(shop_id, '{owner,manager}')
-    or (barber_id = public.my_barber_id(shop_id) and status = 'in_service')
+    or (barber_id = public.my_barber_id(shop_id) and status in ('confirmed', 'arrived', 'in_service'))
   )
   with check (
     customer_id = (select auth.uid())
@@ -125,13 +143,14 @@ create policy bookings_update on public.bookings for update to authenticated
 create policy booking_items_read on public.booking_items for select to authenticated
   using (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager,barber}'));
 create policy booking_items_write on public.booking_items for all to authenticated
-  using (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager,barber}'))
-  with check (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager,barber}'));
+  using (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager}') or public.is_my_lane(booking_id))
+  with check (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager}') or public.is_my_lane(booking_id));
 
+-- Money: owner and manager only. A barber may log Paid & Done on their own lane but never reads payments (M0-F).
 create policy payments_read on public.payments for select to authenticated
-  using (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager,barber}'));
+  using (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager}'));
 create policy payments_staff_insert on public.payments for insert to authenticated
-  with check (public.has_role(public.booking_shop(booking_id), '{owner,manager,barber}'));
+  with check (public.has_role(public.booking_shop(booking_id), '{owner,manager}') or public.is_my_lane(booking_id));
 create policy payments_staff_delete on public.payments for delete to authenticated -- 5-s Undo of Paid & Done
   using (public.has_role(public.booking_shop(booking_id), '{owner,manager}'));
 
@@ -140,8 +159,8 @@ create policy events_read on public.booking_events for select to authenticated
 create policy events_insert on public.booking_events for insert to authenticated
   with check (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager,barber}'));
 
-create policy ledgers_read on public.day_ledgers for select to authenticated
-  using (public.has_role(shop_id, '{owner,manager,barber}'));
+create policy ledgers_read on public.day_ledgers for select to authenticated -- holds day totals (money)
+  using (public.has_role(shop_id, '{owner,manager}'));
 create policy ledgers_write on public.day_ledgers for all to authenticated
   using (public.has_role(shop_id, '{owner,manager}')) with check (public.has_role(shop_id, '{owner,manager}'));
 

@@ -16,9 +16,23 @@ const LABEL: Record<LaneView['status'], string> = {
   off: copy.lane.off,
 };
 
-/** Counter X: one tile per barber. Buttons are wired to core commands in Milestone 1. */
-export function LaneTile({ lane, timeZone }: { lane: LaneView; timeZone: string }) {
+/**
+ * Counter X: one tile per barber, in chair order. `canAct` = this person may work this lane;
+ * `showMoney` = this role may see amounts (barbers never do, M0-F). Buttons are wired in Milestone 1.
+ */
+export function LaneTile({
+  lane,
+  timeZone,
+  canAct,
+  showMoney,
+}: {
+  lane: LaneView;
+  timeZone: string;
+  canAct: boolean;
+  showMoney: boolean;
+}) {
   const s = lane.session;
+  const amount = (paise: number) => (showMoney ? ` · ${rupees(paise)}` : '');
   return (
     <Card className="flex flex-col gap-3">
       <header className="flex items-center justify-between">
@@ -36,7 +50,8 @@ export function LaneTile({ lane, timeZone }: { lane: LaneView; timeZone: string 
         <div className="space-y-1">
           <p className="font-semibold">{s.customerName || 'Customer'}</p>
           <p className="text-sm text-text-muted">
-            {s.services.join(' + ')} · {rupees(s.totalPaise)}
+            {s.services.join(' + ')}
+            {amount(s.totalPaise)}
           </p>
           <p className="text-3xl font-extrabold tabular-nums">{copy.lane.minLeft(s.minutesLeft)}</p>
           {s.needsAnswer && (
@@ -44,19 +59,23 @@ export function LaneTile({ lane, timeZone }: { lane: LaneView; timeZone: string 
               <p className="font-semibold">
                 Is {s.customerName || 'the customer'} still in {lane.name}&apos;s chair?
               </p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <Button size="counter" variant="secondary">
-                  Still cutting
-                </Button>
-                <Button size="counter" variant="secondary">
-                  Done
-                </Button>
-              </div>
+              {canAct && (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <Button size="counter" variant="secondary">
+                    Still cutting
+                  </Button>
+                  <Button size="counter" variant="secondary">
+                    Done
+                  </Button>
+                </div>
+              )}
             </div>
           )}
-          <Button size="counter" variant="action" className="w-full">
-            Paid &amp; Done
-          </Button>
+          {canAct && (
+            <Button size="counter" variant="action" className="w-full">
+              Paid &amp; Done
+            </Button>
+          )}
         </div>
       )}
 
@@ -66,11 +85,14 @@ export function LaneTile({ lane, timeZone }: { lane: LaneView; timeZone: string 
           className="flex items-center justify-between rounded-md bg-warn-bg p-2 text-warn"
         >
           <span className="font-semibold">
-            {b.customerName || 'Customer'} · {rupees(b.totalPaise)}
+            {b.customerName || 'Customer'}
+            {amount(b.totalPaise)}
           </span>
-          <Button size="counter" variant="secondary">
-            Log payment
-          </Button>
+          {canAct && (
+            <Button size="counter" variant="secondary">
+              Log payment
+            </Button>
+          )}
         </div>
       ))}
 
@@ -81,7 +103,7 @@ export function LaneTile({ lane, timeZone }: { lane: LaneView; timeZone: string 
             <span className="tabular-nums">{clock(lane.next.start, timeZone)}</span>
             {lane.next.arrived && ' · here'}
           </span>
-          {!s && lane.status === 'free' && (
+          {canAct && !s && lane.status === 'free' && (
             <Button size="counter" variant="action">
               Start next
             </Button>

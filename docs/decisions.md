@@ -257,26 +257,52 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
 - **Where:** `shops_owner_update` policy (T8).
 - **Status:** agreed.
 
-### M0-F · Separate dashboards per role, with a privilege list
-- **What:** Each role gets its own dashboard: **Owner** (whole shop), **Barber** (own lane and day) and **Super admin** (all shops,
-  onboarding). What each role may do is one written list (below), enforced twice: RLS in the database, and the same list
-  in core so screens only show what a role can do.
+### M0-F · Separate dashboards per role, with one privilege list
+- **What:** Each role has its own dashboard: **Owner / Manager** `/shop/[id]` (today at a glance + Counter, Duty, Cashbook,
+  Settings), **Barber** `/shop/[id]/me` (my chair now, next for me, my work today) and **Super admin** `/admin/shops`
+  (every shop). After signing in, `/staff` sends each person to theirs. What each role may do is ONE list,
+  `packages/core/src/access.ts` (`can(actor, privilege, lane)`); screens only show what `can` allows, and RLS enforces
+  the same list in the database. A change to one must change the other in the same commit.
 - **Why:** A barber's phone and the owner's phone need different screens, and the rules must not drift between UI and database.
-- **Draft privilege list (for review, see the open questions in the chat):**
+- **The list** (own = the barber's own lane only):
 
   | Privilege | Super admin | Owner | Manager | Barber | Customer |
   | --- | --- | --- | --- | --- | --- |
   | See the Counter Board | ✓ | ✓ | ✓ | ✓ | – |
-  | Start next / Paid & Done / + Service | ✓ | any lane | any lane | own lane only? | – |
-  | Walk-in, approve "I'm here" | ✓ | ✓ | ✓ | ? | – |
-  | Own break / duty | ✓ | everyone's | everyone's | own | – |
-  | Cashbook | ✓ | whole shop | whole shop? | own earnings only? | – |
-  | Close the day | ✓ | ✓ | ? | – | – |
-  | Prices, services, staff, UPI id, opening hours | ✓ | ✓ | – | – | – |
+  | Start next / Paid & Done / + Service / answer the watchdog | ✓ | ✓ | ✓ | own | – |
+  | Add a walk-in | ✓ | ✓ | ✓ | own | – |
+  | Approve "I'm here" | ✓ | ✓ | ✓ | own | – |
+  | Breaks and duty | ✓ | ✓ | ✓ | own | – |
+  | Work done today (no money) | ✓ | ✓ | ✓ | own | – |
+  | Money: payments, cashbook, day totals, amounts on the counter | ✓ | ✓ | ✓ | – | – |
+  | Close the day | ✓ | ✓ | ✓ | – | – |
+  | Prices, services, staff, chairs, UPI id, opening hours | ✓ | ✓ | – | – | – |
   | Onboard / suspend shops | ✓ | – | – | – | – |
   | Book, track, cancel own bookings | – | – | – | – | ✓ |
 
-- **Status:** decided (separate dashboards); the list is a **draft** until the open questions are answered.
+- **Answers (1 Dec 2026):** 1a keep Manager as the owner's deputy without settings · 2a a barber acts on their own lane only ·
+  3a a barber can add walk-ins and approve "I'm here" for their own lane · **4: a barber sees the work they did today and
+  no money at all**; how the owner and barbers settle pay between themselves is outside the app · 5b owner or manager closes the day.
+- **Example:** Raju (chair 1) sees all lanes on the Counter, but only chair 1 has buttons; Amit's check-in for Vikash has
+  no Approve button for him; no ₹ amount appears anywhere on his screens. The database rejects his walk-in into
+  Vikash's lane and returns no payment rows to him (pgTAP).
+- **Where:** `core/src/access.ts`, `core/src/views.ts` (`barberDayView` has no money fields), `apps/web/lib/access.ts`,
+  `apps/web/app/(shop)/shop/[shopId]/layout.tsx`, `…_rls.sql` (`is_my_lane`, payments and ledgers owner/manager only).
+- **Status:** agreed.
+
+### M0-I · UPI payments: staff confirm them; code-tagged QR in M1; a gateway only with prepayment
+- **What:** The customer pays the shop's own UPI id directly; the app never holds money. **Stage 1:** staff confirm the money
+  arrived (soundbox / UPI app notification) and tap Paid & Done → UPI, which logs a `payments` row with `logged_by`.
+  **M1:** a UPI QR with the amount and booking code filled in (`upi://pay?pa=<UPI id>&pn=<shop>&am=230.00&cu=INR&tn=4K7Q`),
+  so the shop's UPI app shows "₹230 · 4K7Q" to match, plus the day's UPI total in the cashbook to reconcile against the
+  UPI app. **Later, when customers prepay or pay deposits:** a payment gateway whose signed server webhook confirms
+  payment, behind the same `complete(booking, 'upi')` command.
+- **Why:** Money to a shop's own UPI id lands in the shop's bank, and no public system lets an app check it, so the shop's
+  UPI app is the proof. Never trusted: customer screenshots, or the result a UPI app returns to a `upi://` link (a web app
+  never receives it, and it can be faked).
+- **Rejected for Stage 1:** a gateway now: it needs a business entity, gateway KYC, split settlements to every shop and fees,
+  for payments that happen at the counter anyway.
+- **Status:** agreed.
 
 ### M0-G · The product name is a placeholder token
 - **What:** The name is `NEXT_PUBLIC_APP_NAME` (default `AppName`), read only through `settings.appName`. Branding comes later.

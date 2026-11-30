@@ -43,8 +43,8 @@ export default async function Account() {
       </section>
       <p className="text-sm text-text-muted">
         Shop staff?{' '}
-        <Link href="/login" className="font-semibold text-primary">
-          Sign in with phone
+        <Link href={data.user ? '/staff' : '/login'} className="font-semibold text-primary">
+          {data.user ? 'Open your dashboard' : 'Sign in with phone'}
         </Link>
       </p>
     </main>

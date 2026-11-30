@@ -117,6 +117,17 @@ begin
   values (style, aman, 'break', g - interval '15 minutes', g + interval '10 minutes');
 
   -- ---------------------------------------------------------------- today's live bookings at Style Point
+  -- Raju: two customers already done earlier today (the barber's "My work today"; paid, so the cashbook has rows)
+  insert into public.bookings (shop_id, customer_name, barber_id, any_barber, source, status, slot_start, planned_end, expected_end, total_paise, arrived_at, started_at, ended_at)
+  values (style, 'Vivek', raju, false, 'walk_in', 'completed', g - interval '80 minutes', g - interval '60 minutes', g - interval '60 minutes', 15000, g - interval '80 minutes', g - interval '80 minutes', g - interval '61 minutes'),
+         (style, 'Karan', raju, false, 'walk_in', 'completed', g - interval '55 minutes', g - interval '45 minutes', g - interval '45 minutes', 8000, g - interval '55 minutes', g - interval '55 minutes', g - interval '46 minutes');
+  insert into public.booking_items (booking_id, service_id, price_paise, planned_min)
+  select x.id, case x.customer_name when 'Vivek' then s_cut else s_beard end, x.total_paise, case x.customer_name when 'Vivek' then 20 else 10 end
+  from public.bookings x where x.shop_id = style and x.customer_name in ('Vivek', 'Karan');
+  insert into public.payments (booking_id, amount_paise, method, logged_by, logged_at)
+  select x.id, x.total_paise, case x.customer_name when 'Vivek' then 'cash' else 'upi' end::public.payment_method, owner_u, x.ended_at
+  from public.bookings x where x.shop_id = style and x.customer_name in ('Vivek', 'Karan');
+
   -- Raju: Rahul (walk-in) in the chair, 15 min left
   insert into public.bookings (shop_id, customer_name, barber_id, any_barber, source, status, slot_start, planned_end, expected_end, total_paise, arrived_at, started_at)
   values (style, 'Rahul', raju, false, 'walk_in', 'in_service', g - interval '20 minutes', g + interval '15 minutes', g + interval '15 minutes', 23000, g - interval '22 minutes', g - interval '20 minutes')

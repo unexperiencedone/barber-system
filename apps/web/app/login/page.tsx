@@ -4,7 +4,9 @@ import { settings } from '@/lib/settings';
 
 export const metadata = { title: 'Sign in' };
 
-const safeNext = (n: unknown) => (typeof n === 'string' && n.startsWith('/') ? n : '/');
+// Staff without a `next` go to their own dashboard (/staff picks it by role).
+const safeNext = (n: unknown, fallback: string) =>
+  typeof n === 'string' && n.startsWith('/') ? n : fallback;
 
 export default async function Login({
   searchParams,
@@ -12,7 +14,7 @@ export default async function Login({
   searchParams: Promise<{ next?: string; as?: string }>;
 }) {
   const { next, as } = await searchParams;
-  const to = safeNext(next);
+  const to = safeNext(next, as === 'customer' ? '/' : '/staff');
   return (
     <main className="mx-auto max-w-md space-y-6 p-4">
       <h1 className="text-2xl font-bold">Sign in to {settings.appName}</h1>

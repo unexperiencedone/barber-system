@@ -1,7 +1,7 @@
 -- Database tests (pgTAP), run with `pnpm db:test`. Each test runs in a transaction that is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(19);
 
 -- ---------------------------------------------------------------- the no-double-booking rule (§3.2)
 \set raju '\'22222222-0000-0000-0000-000000000001\''
@@ -63,6 +63,35 @@ set local role authenticated;
 set local request.jwt.claims to '{"sub":"33333333-0000-0000-0000-000000000004","role":"authenticated"}';
 select is((select count(*)::int from public.bookings where customer_id <> '33333333-0000-0000-0000-000000000004'), 0,
   'a customer sees only their own bookings');
+
+-- ---------------------------------------------------------------- barber privileges (M0-F): own lane only, no money
+reset role;
+insert into public.bookings (id, shop_id, barber_id, status, slot_start, planned_end, expected_end) values
+  ('99999999-0000-0000-0000-000000000010', :style, :vikash, 'confirmed', '2030-01-02 10:00+05:30', '2030-01-02 10:25+05:30', '2030-01-02 10:25+05:30'),
+  ('99999999-0000-0000-0000-000000000011', :style, :raju, 'confirmed', '2030-01-02 10:00+05:30', '2030-01-02 10:25+05:30', '2030-01-02 10:25+05:30');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"33333333-0000-0000-0000-000000000003","role":"authenticated"}'; -- Raju
+
+select is((select count(*)::int from public.payments), 0, 'a barber cannot read payments');
+select is((select count(*)::int from public.day_ledgers), 0, 'a barber cannot read day totals');
+update public.bookings set status = 'arrived' where id = '99999999-0000-0000-0000-000000000010';
+update public.bookings set status = 'arrived' where id = '99999999-0000-0000-0000-000000000011';
+select throws_ok(
+  $$ insert into public.bookings (shop_id, barber_id, source, slot_start, planned_end, expected_end)
+     values ('11111111-0000-0000-0000-000000000001', '22222222-0000-0000-0000-000000000002', 'walk_in',
+             '2030-01-03 10:00+05:30', '2030-01-03 10:25+05:30', '2030-01-03 10:25+05:30') $$,
+  '42501', null, 'a barber cannot add a walk-in to another lane');
+select lives_ok(
+  $$ insert into public.bookings (shop_id, barber_id, source, slot_start, planned_end, expected_end)
+     values ('11111111-0000-0000-0000-000000000001', '22222222-0000-0000-0000-000000000001', 'walk_in',
+             '2030-01-03 10:00+05:30', '2030-01-03 10:25+05:30', '2030-01-03 10:25+05:30') $$,
+  'a barber can add a walk-in to their own lane');
+
+reset role;
+select is((select status::text from public.bookings where id = '99999999-0000-0000-0000-000000000010'), 'confirmed',
+  'a barber cannot change a booking in another lane');
+select is((select status::text from public.bookings where id = '99999999-0000-0000-0000-000000000011'), 'arrived',
+  'a barber can approve check-in in their own lane');
 
 select * from finish();
 rollback;

@@ -4,7 +4,6 @@
  */
 import 'server-only';
 import {
-  counterView,
   createTravel,
   defaultParams,
   earliestSlot,
@@ -134,16 +133,7 @@ export async function tracker(db: Db, bookingId: string, now: number) {
   return view && { view, info: day.info };
 }
 
-/** Counter Board for staff; null when the visitor isn't staff of this shop. */
-export async function counter(db: Db, shopId: string, now: number) {
-  const { data: auth } = await db.auth.getUser();
-  if (!auth.user) return null;
-  const { data: roles } = await db
-    .from('memberships')
-    .select('role')
-    .eq('user_id', auth.user.id)
-    .or(`shop_id.eq.${shopId},role.eq.super_admin`);
-  if (!roles?.length) return null;
-  const day = await loadShopState(db, shopId, now);
-  return day && { view: counterView(day.state, now), info: day.info, state: day.state };
+/** One shop's day for staff screens. Access is checked by the shop layout (lib/access.ts) and by RLS. */
+export async function staffDay(db: Db, shopId: string, now: number) {
+  return loadShopState(db, shopId, now);
 }

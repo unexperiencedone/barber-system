@@ -21,3 +21,4 @@ export * from './live';
 export * from './travel';
 export * from './holds';
 export * from './views';
+export * from './access';

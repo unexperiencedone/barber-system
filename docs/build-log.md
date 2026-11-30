@@ -106,3 +106,14 @@ Decisions are explained in full in `decisions.md`; this log says *when* and *whe
   lanes by chair (no fixed chair = last). Tiles read "Chair N · Name". Seed: Raju 1, Vikash 2, Aman 3. pgTAP 13/13.
 - Opening hours owner-only (T8 now agreed), name stays the `AppName` token, English first; recorded in decisions §5.
 - M0-F (dashboards per role) recorded with a draft privilege list; not built until the open questions are answered.
+
+### Step 9 · Role dashboards and the privilege list (M0-F, M0-I)
+- `core/src/access.ts`: roles, privileges and `can(actor, privilege, lane)`; `barberDayView` (lane, queue, work done today)
+  whose type has no money fields.
+- RLS mirrors the list: `is_my_lane()`; barbers update/insert only in their own lane (incl. walk-ins and check-in approval),
+  log payments for their lane but never read `payments` or `day_ledgers`. pgTAP 19/19 (6 new barber checks).
+- Web: `/staff` routes by role; `/shop/[id]` owner/manager dashboard; `/shop/[id]/me` barber dashboard; `/admin/shops` lists
+  every shop. The shop layout signs people in and shows a nav with only the screens `can` allows; Counter buttons appear
+  only on lanes the person may act on and amounts only for roles that see money.
+- Seed: Raju has two finished customers earlier today (his "My work today"; paid, so the cashbook has rows).
+- Verified in the browser as Raju, owner and admin.

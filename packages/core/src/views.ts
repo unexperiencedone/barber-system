@@ -93,6 +93,8 @@ export interface CounterView {
   /** Customers who tapped "I'm here", waiting for approval. */
   checkins: {
     bookingId: string;
+    /** The lane it belongs to (null = any barber, not yet assigned). */
+    barberId: string | null;
     code: string;
     customerName: string;
     slotStart: Instant;
@@ -103,6 +105,7 @@ export interface CounterView {
     bookingId: string;
     customerName: string;
     start: Instant;
+    barberId: string | null;
     barberName: string;
     services: string[];
   }[];
@@ -161,6 +164,7 @@ export function counterView(state: ShopState, now: Instant, p: Params = defaultP
       .filter((b) => b.status === 'confirmed' && b.checkinRequestedAt !== null)
       .map((b) => ({
         bookingId: b.id,
+        barberId: b.barberId,
         code: b.code,
         customerName: b.customerName,
         slotStart: b.slotStart,
@@ -171,9 +175,63 @@ export function counterView(state: ShopState, now: Instant, p: Params = defaultP
         bookingId: b.id,
         customerName: b.customerName,
         start: startOf(b.id),
+        barberId: b.barberId,
         barberName: s.barbers.find((x) => x.id === b.barberId)?.name ?? '—',
         services: serviceNames(s, b),
       }))
       .sort((a, b) => a.start - b.start),
+  };
+}
+
+// ---------------------------------------------------------------- barber dashboard (M0-F)
+
+/** A lane as its barber sees it: the same as the Counter Board, minus every money field. */
+export type BarberLane = Omit<LaneView, 'session' | 'billingPending'> & {
+  session: Omit<NonNullable<LaneView['session']>, 'totalPaise'> | null;
+  billingPending: { bookingId: string; customerName: string }[];
+};
+
+export interface BarberDayView {
+  lane: BarberLane;
+  /** Waiting for this barber, by predicted start. */
+  queue: CounterView['upcoming'];
+  /** Services finished today, oldest first. No money: barbers see their work, not earnings (M0-F). */
+  done: {
+    bookingId: string;
+    customerName: string;
+    services: string[];
+    startedAt: Instant | null;
+    endedAt: Instant | null;
+  }[];
+}
+
+export function barberDayView(
+  state: ShopState,
+  barberId: string,
+  now: Instant,
+  p: Params = defaultParams,
+): BarberDayView | null {
+  const counter = counterView(state, now, p);
+  const lane = counter.lanes.find((l) => l.barberId === barberId);
+  if (!lane) return null;
+  const { session, billingPending, ...rest } = lane;
+  const withoutMoney = session && (({ totalPaise: _, ...s }) => s)(session);
+  return {
+    lane: {
+      ...rest,
+      session: withoutMoney,
+      billingPending: billingPending.map(({ bookingId, customerName }) => ({ bookingId, customerName })),
+    },
+    queue: counter.upcoming.filter((u) => u.barberId === barberId),
+    done: state.bookings
+      .filter((b) => b.barberId === barberId && b.status === 'completed')
+      .sort((a, b) => (a.endedAt ?? 0) - (b.endedAt ?? 0))
+      .map((b) => ({
+        bookingId: b.id,
+        customerName: b.customerName,
+        services: serviceNames(state, b),
+        startedAt: b.startedAt,
+        endedAt: b.endedAt,
+      })),
   };
 }

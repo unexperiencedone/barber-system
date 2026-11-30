@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { counterView, trackerView } from '../src/views';
+import { barberDayView, counterView, trackerView } from '../src/views';
 import { at, booking, breakFor, hhmm, inChairSince, onDuty, shopState } from './fixtures';
 
 describe('trackerView (A2)', () => {
@@ -113,5 +113,50 @@ describe('counterView (X lane tiles)', () => {
     ]);
     expect(v.lanes[1]!.status).toBe('free');
     expect(v.lanes[0]!.session).toMatchObject({ needsAnswer: true, minutesLeft: 4 }); // overrun → extended to 16:35
+  });
+});
+
+describe('barberDayView (barber dashboard, M0-F)', () => {
+  it("shows the barber's own lane, queue and finished work, with no money anywhere", () => {
+    const done = {
+      ...inChairSince({ barberId: 'raju', start: '15:00', end: '15:25' }),
+      status: 'completed' as const,
+      endedAt: at('15:25'),
+      customerName: 'Neha',
+    };
+    const now_ = {
+      ...inChairSince({ barberId: 'raju', start: '15:40', end: '16:08' }),
+      customerName: 'Rahul',
+    };
+    const next = { ...booking({ barberId: 'raju', start: '16:20', min: 25 }), customerName: 'Amit' };
+    const other = { ...booking({ barberId: 'vikash', start: '16:20', min: 25 }), customerName: 'Sanjay' };
+    const v = barberDayView(shopState({ bookings: [done, now_, next, other] }), 'raju', at('16:00'))!;
+    expect(v.lane).toMatchObject({
+      name: 'raju',
+      status: 'in_chair',
+      session: { customerName: 'Rahul', minutesLeft: 8 },
+    });
+    expect(v.queue.map((q) => q.customerName)).toEqual(['Amit']);
+    expect(v.done).toEqual([
+      {
+        bookingId: done.id,
+        customerName: 'Neha',
+        services: ['haircut'],
+        startedAt: at('15:00'),
+        endedAt: at('15:25'),
+      },
+    ]);
+    expect(JSON.stringify(v)).not.toMatch(/paise/i);
+    expect(barberDayView(shopState(), 'nobody', at('16:00'))).toBeNull();
+  });
+
+  it('billing-pending sessions show the customer but not the amount', () => {
+    const billing = {
+      ...inChairSince({ barberId: 'raju', start: '15:40', end: '16:00' }),
+      billingPending: true,
+    };
+    const v = barberDayView(shopState({ bookings: [billing] }), 'raju', at('16:10'))!;
+    expect(v.lane.billingPending).toEqual([{ bookingId: billing.id, customerName: billing.customerName }]);
+    expect(v.lane.session).toBeNull();
   });
 });
