@@ -14,6 +14,7 @@ export const settings = {
   // Google OAuth web client id (public, not a secret): our own Google button. Server-side only; pages pass it down.
   googleClientId:
     process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || process.env.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID || '',
+  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || '', // shown on /privacy and /terms
   demoLogin: process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true' && process.env.NODE_ENV !== 'production',
   defaultLocation: {
     lat: Number(process.env.NEXT_PUBLIC_DEFAULT_LAT ?? 26.4744),

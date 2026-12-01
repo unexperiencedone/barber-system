@@ -1,4 +1,5 @@
 import { SectionLabel } from '@barber/ui';
+import { LegalLinks } from '@/components/legal-page';
 import { DemoSignIn, GoogleSignIn, PhoneOtpSignIn } from '@/components/sign-in';
 import { settings } from '@/lib/settings';
 
@@ -27,6 +28,7 @@ export default async function Login({
         </section>
       )}
       {settings.demoLogin && <DemoSignIn next={to} />}
+      <LegalLinks />
     </main>
   );
 }

@@ -1,5 +1,6 @@
 import { cn } from '@barber/ui';
 import { ArrowLeft, User } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 import { copy } from '@/lib/copy';
@@ -52,19 +53,46 @@ export function Label({ className, ...props }: ComponentProps<'span'>) {
 }
 
 /** Home top bar: location pill (tap to locate), alerts bell and the account button. */
+/** The person's Google profile photo in a ring, or a plain person icon when signed out or without a photo. */
+export function Avatar({
+  photo,
+  size = 36,
+  className,
+}: {
+  photo?: string | null;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <span
+      style={{ width: size, height: size }}
+      className={cn(
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-pill bg-board text-on-board ring-2 ring-board-accent',
+        className,
+      )}
+    >
+      {photo ? (
+        <Image src={photo} alt="" width={size} height={size} className="size-full object-cover" />
+      ) : (
+        <User aria-hidden className="size-1/2" />
+      )}
+    </span>
+  );
+}
+
 export function HomeBar({
   location,
+  photo,
 }: {
   location: { area: string; detail: string; precise: boolean; named: boolean };
+  photo?: string | null;
 }) {
   return (
     <header className="flex items-center justify-between gap-2">
       <LocateButton {...location} />
       <span className="flex items-center gap-1">
         <Link href="/account" aria-label={copy.account} className="flex size-tap items-center justify-center">
-          <span className="flex size-9 items-center justify-center rounded-pill bg-board text-on-board ring-2 ring-board-accent">
-            <User aria-hidden className="size-4" />
-          </span>
+          <Avatar photo={photo} />
         </Link>
       </span>
     </header>

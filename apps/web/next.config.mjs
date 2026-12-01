@@ -12,6 +12,8 @@ const nextConfig = {
   // Internal workspace packages are shipped as TypeScript source (build log, step 1).
   transpilePackages: ['@barber/core', '@barber/db', '@barber/ui'],
   reactStrictMode: true,
+  // Customers' Google profile photos (lib/data.ts me())
+  images: { remotePatterns: [{ protocol: 'https', hostname: 'lh3.googleusercontent.com' }] },
   // lib/tokens.ts reads this one file at runtime (manifest, theme-color, icon): ship it with the server.
   outputFileTracingIncludes: { '/**': ['../../packages/ui/tokens.css'] },
 };

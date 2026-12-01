@@ -77,6 +77,23 @@ export async function nearby(db: Db, origin: LatLng, tile: TileKey, now: number)
   return rankNearby(candidates, now).map((r) => ({ ...r, ...extra.get(r.shopId)! }));
 }
 
+export type Me = { name: string; email: string; photo: string | null };
+const GOOGLE_PHOTO = /^https:\/\/lh3\.googleusercontent\.com\//; // only Google's photo host (next.config images)
+
+/** The signed-in person as Google gave them (name, email, profile photo), or null when signed out. */
+export async function me(db: Db): Promise<Me | null> {
+  const { data } = await db.auth.getUser();
+  const u = data.user;
+  if (!u) return null;
+  const m = u.user_metadata as { full_name?: string; name?: string; avatar_url?: string; picture?: string };
+  const photo = m.avatar_url ?? m.picture ?? null;
+  return {
+    name: m.full_name ?? m.name ?? '',
+    email: u.email ?? u.phone ?? '',
+    photo: photo && GOOGLE_PHOTO.test(photo) ? photo : null,
+  };
+}
+
 /** Last completed visits, one per (shop, service set): Home "Previous bookings" wallet + Rebook (§3.6). */
 export async function previousBookings(db: Db) {
   const { data: auth } = await db.auth.getUser();

@@ -218,4 +218,108 @@ export const copy = {
     minLeft: (m: number) => `${m} min left`,
     backIn: (m: number) => `back in ${m} min`,
   },
+  /** /privacy and /terms. Plain words, only what the app really does; reviewed by a lawyer before launch. */
+  legal: {
+    updated: 'Last updated 1 December 2026',
+    privacyLink: 'Privacy',
+    termsLink: 'Terms',
+    contact: (email: string) => `Questions, or want your data: write to ${email}.`,
+    noContact: 'A contact email will be listed here before launch.',
+    privacy: {
+      title: 'Privacy policy',
+      intro:
+        'SalonChalo helps you find the salon chair you can reach soonest, book it and track it. This page says what we keep about you, why, and what you can ask us to do with it.',
+      sections: [
+        {
+          h: 'What we keep',
+          p: [
+            'When you sign in with Google: your name, email address, profile photo and Google account id. Your photo shows on your account so you know you are signed in. We never see your Google password.',
+            'Your bookings: the salon, services, prices, times, status and the messages we sent you about them.',
+            'If you allow notifications: the push address your browser gives us, so we can tell you when to leave.',
+            'Shop staff: name, phone number and the shop they work at.',
+          ],
+        },
+        {
+          h: 'Your location',
+          p: [
+            "When you tap the location at the top of Home, your phone's position is rounded to about 100 metres and kept in a cookie on your own phone for 30 minutes. Our servers use it to work out road times and never store it.",
+            'Without it we use a default spot in Kanpur.',
+          ],
+        },
+        {
+          h: 'Why we use it',
+          p: [
+            'To hold and confirm your slot, show it to the salon, and tell you when to leave or when the salon is running late.',
+            'The salon sees your name, services and times, nothing else. Payment happens at the salon; we never see card or UPI details.',
+            'We do not sell your data or use it for advertising.',
+          ],
+        },
+        {
+          h: 'Who else handles it',
+          p: [
+            'Supabase stores our database in Mumbai, India.',
+            'Google provides sign-in, maps, road times and the list of other salons nearby. Your rounded position goes to Google to get road times. Google’s privacy policy applies to its maps.',
+            "Your browser's own push service (Google, Apple or Mozilla) delivers notifications.",
+          ],
+        },
+        {
+          h: 'How long we keep it',
+          p: [
+            'Your account stays until you ask us to delete it.',
+            'Salons need booking records for their accounts, so when you delete your account we remove your name and account from your bookings and keep only the times, services and amounts.',
+          ],
+        },
+        {
+          h: 'What you can ask',
+          p: [
+            "Under India's Digital Personal Data Protection Act you can ask to see your data, correct it, or delete it, and withdraw your consent at any time. Write to us and we will reply within 30 days.",
+          ],
+        },
+      ],
+    },
+    terms: {
+      title: 'Terms of use',
+      intro: 'By booking through SalonChalo you agree to these terms. They are short on purpose.',
+      sections: [
+        {
+          h: 'What SalonChalo does',
+          p: [
+            'We show free chairs at salons near you and book one for you. The salon does the service and is responsible for it, its prices and its staff.',
+            "Salons that aren't on SalonChalo are listed from Google Maps for your convenience; we can't book them or vouch for them.",
+          ],
+        },
+        {
+          h: 'Times are estimates',
+          p: [
+            'Chair times and road times are our best estimate from the live queue and traffic. Salons run late sometimes; when that happens we tell you to leave later.',
+          ],
+        },
+        {
+          h: 'Booking, arriving and cancelling',
+          p: [
+            'A slot is held for a few minutes while you confirm. Any free barber will serve you; you see their name once you are seated.',
+            'Cancel from the booking screen any time before you arrive. It is free.',
+            'If you are 15 minutes past your chair time and haven’t arrived, we move you once to the next free slot. If you miss that too, or no slot is left today, the booking is marked as a no-show.',
+          ],
+        },
+        {
+          h: 'Paying',
+          p: ['You pay the salon directly, at the salon. SalonChalo charges you nothing for booking.'],
+        },
+        {
+          h: 'Fair use',
+          p: [
+            "Book only slots you mean to use, and don't hold slots to block others. We may suspend accounts that keep missing bookings or misuse the app.",
+          ],
+        },
+        {
+          h: 'Liability',
+          p: [
+            'We provide the app as it is and work to keep it accurate and running, but we are not liable for what happens at the salon or for losses caused by late or wrong estimates.',
+            'Indian law applies to these terms.',
+          ],
+        },
+      ],
+    },
+  },
 } as const;

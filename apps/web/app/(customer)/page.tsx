@@ -10,7 +10,16 @@ import { ShopPhoto } from '@/components/shop-photo';
 import { Wallet, type WalletCard } from '@/components/wallet';
 import { copy } from '@/lib/copy';
 import { origin as getOrigin } from '@/lib/origin';
-import { isTile, liveBooking, nearby, onWaySent, otherSalons, previousBookings, tileFor } from '@/lib/data';
+import {
+  isTile,
+  liveBooking,
+  me,
+  nearby,
+  onWaySent,
+  otherSalons,
+  previousBookings,
+  tileFor,
+} from '@/lib/data';
 import { clock, km, rupees } from '@/lib/format';
 import { serverNow } from '@/lib/now';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -32,7 +41,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   const db = await supabaseServer();
   const now = serverNow();
   const origin = await getOrigin();
-  const [previous, live] = await Promise.all([previousBookings(db), liveBooking(db, now)]);
+  const [previous, live, person] = await Promise.all([previousBookings(db), liveBooking(db, now), me(db)]);
   const tile = isTile(asked) ? asked : tileFor(previous[0]?.services); // default = last service
   const [ranked, others] = await Promise.all([nearby(db, origin, tile, now), otherSalons(db, origin)]);
   const sent = live ? await onWaySent(live.view.booking.id) : false;
@@ -144,7 +153,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
           ...(live ? [channels.booking(live.view.booking.id)] : []),
         ]}
       />
-      <HomeBar location={origin} />
+      <HomeBar location={origin} photo={person?.photo} />
 
       <form action="/map" className="relative">
         <Search aria-hidden className="absolute top-1/2 left-4 size-5 -translate-y-1/2 text-text-muted" />
