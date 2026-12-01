@@ -363,6 +363,7 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
   Each Home load is one Places Nearby Search (Pro SKU; not cached, per Google's terms).
 - **Distances are by road (1 Dec 2026):** every salon distance (ours and Google's) comes from the Routes matrix
   (two-wheeler, live traffic, cached 10 min per area), not the straight line; lists sort by it.
+  **Stays two-wheeler for now** (user, 1 Dec 2026), although Google bills it at the higher tier.
 - **Your road is drawn in our app, not Google Maps:** picking a salon on the Maps tab (or tapping one in Home's
   "Other salons nearby") draws the traffic-coloured road from you, with minutes and distance in the card. Only the
   small turn-by-turn button still hands off to a navigation app.
@@ -560,3 +561,17 @@ Not added on purpose: zod (core validates commands by hand), a date library (T2)
 - **Delays are whole minutes** in storage and in pushes.
 - **Why:** keeps every rule testable in core without a database.
 - **Status:** default.
+
+### T22 · Customers sign in with our own Google button (Google Identity Services)
+- **What:** `/login` and booking step 3 render Google's own button (`components/google-button.tsx`), not a redirect
+  through Supabase. Google returns a signed ID token in a popup; `signInWithIdToken` (with a nonce: Google gets its
+  SHA-256, Supabase the raw value) turns it into the session, and the customer stays on the page with the slot held.
+  The client id is the same Google web client as before (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, or
+  `NEXT_PUBLIC_GOOGLE_CLIENT_ID` where that isn't set); it is public, not a secret.
+- **Fallback:** if Google's script doesn't load, or Google draws no button (this web address isn't allowed for the
+  client id), the old "Continue with Google" redirect shows instead, so sign-in never disappears.
+- **Setup:** each web address must be in the OAuth client's **Authorised JavaScript origins** (Google Cloud → Google
+  Auth Platform → Clients), e.g. `http://localhost`, `http://localhost:3000`, `http://localhost:3100`, then the live domain.
+- **Why:** the redirect's Google screen said "continue to <project>.supabase.co"; this one names SalonChalo and our
+  own address, with no paid custom domain.
+- **Status:** agreed (user, 1 Dec 2026).

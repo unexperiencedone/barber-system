@@ -51,7 +51,8 @@ times use the straight-line fallback (15 km/h, rounded up to 5 min).
 
 `/login` has dev-only demo buttons (seeded users, password `demo-password`). Staff phone OTP also works locally with
 the test numbers `+91 90000 00001` (owner), `…02` (manager) and `…03` (Raju), code `123456`. Google sign-in needs
-`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` / `_SECRET` in `.env`.
+`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` / `_SECRET` in `.env`, and the app's address (e.g. `http://localhost:3000`)
+in that OAuth client's Authorised JavaScript origins for our own Google button (decision T22).
 
 The seed builds **today** around the moment it runs (someone in a chair, someone arrived, a check-in waiting, a break).
 Run `pnpm db:reset` for a fresh demo day.
