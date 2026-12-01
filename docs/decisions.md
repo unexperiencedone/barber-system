@@ -358,6 +358,15 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
 - **Maps tab stays uncluttered (1 Dec 2026):** Google-only salons are small grey dots; a name appears when the dot is
   tapped or from zoom 17 on. Our salons keep their time chips. The map opens on you + the 6 nearest salons (always
   including the best bookable one), no closer than zoom 17, and tapping a pin no longer resets the view.
+- **Home lists "Other salons nearby" (1 Dec 2026):** salons Google lists that aren't on SalonChalo, nearest first
+  (name, short address, distance; tap = Google Maps), 8 shown, the rest on the Maps tab; credited to Google Maps.
+  Each Home load is one Places Nearby Search (Pro SKU; not cached, per Google's terms).
+- **Distances are by road (1 Dec 2026):** every salon distance (ours and Google's) comes from the Routes matrix
+  (two-wheeler, live traffic, cached 10 min per area), not the straight line; lists sort by it.
+- **Your road is drawn in our app, not Google Maps:** picking a salon on the Maps tab (or tapping one in Home's
+  "Other salons nearby") draws the traffic-coloured road from you, with minutes and distance in the card. Only the
+  small turn-by-turn button still hands off to a navigation app.
+- **Maps tab map fades into the page at the bottom**, drawn inside Google's map under its logo and credit.
 - **Google's logo and data credit stay visible on every map** (Google's terms): the booking map ends above its bottom
   panel (`SheetGap`), and the Maps tab card no longer overlaps the map.
 - **Status:** agreed (user's handwritten sketch + answers, 1 Dec 2026).
