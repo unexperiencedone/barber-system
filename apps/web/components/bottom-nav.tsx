@@ -1,22 +1,26 @@
 'use client';
-import { CalendarCheck, Home, Map, User } from 'lucide-react';
+import { CalendarCheck, Compass, Store, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@barber/ui';
 import { copy } from '@/lib/copy';
 
 const TABS = [
-  { href: '/', label: copy.nav.home, icon: Home },
-  { href: '/map', label: copy.nav.maps, icon: Map },
+  { href: '/', label: copy.nav.home, icon: Store },
+  { href: '/map', label: copy.nav.maps, icon: Compass },
   { href: '/bookings', label: copy.nav.bookings, icon: CalendarCheck },
   { href: '/account', label: copy.nav.account, icon: User },
 ];
 
+/** Stack screens (shop, booking steps) have their own bottom dock instead of tabs, as in the Stitch shells. */
+const STACK = ['/s/', '/book/', '/b/']; // stack screens + the full-screen booking map
+
 export function BottomNav() {
   const path = usePathname();
+  if (STACK.some((p) => path.startsWith(p))) return null;
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 border-t bg-bg pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto grid max-w-md grid-cols-4">
+    <nav className="bar-blur fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)] shadow-sheet">
+      <ul className="mx-auto grid h-16 max-w-md grid-cols-4 items-center">
         {TABS.map(({ href, label, icon: Icon }) => {
           const active = href === '/' ? path === '/' : path.startsWith(href);
           return (
@@ -25,11 +29,18 @@ export function BottomNav() {
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-tap flex-col items-center justify-center gap-0.5 text-xs font-semibold',
-                  active ? 'text-primary' : 'text-text-muted',
+                  'flex min-h-tap flex-col items-center justify-center gap-0.5 font-label text-xs',
+                  active ? 'font-bold text-primary' : 'text-text-muted hover:text-text',
                 )}
               >
-                <Icon aria-hidden className="size-5" />
+                <span
+                  className={cn(
+                    'flex h-7 w-12 items-center justify-center rounded-pill',
+                    active && 'bg-ok-bg',
+                  )}
+                >
+                  <Icon aria-hidden className="size-5" />
+                </span>
                 {label}
               </Link>
             </li>

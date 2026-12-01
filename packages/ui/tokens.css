@@ -3,7 +3,9 @@
  * Swapping the palette = editing section 1 of this file. Everything else references these names.
  * Check a swap at /dev/tokens; `pnpm check:contrast` fails if any text/background pair drops below 4.5:1.
  *
- * Current palette: "3 · Barber Pole" (PROVISIONAL, wireframes/ui-palettes.html). Expected to change after shop testing.
+ * Current palette: "Electric Mint" (SalonChalo, 1 Dec 2026, decision M0-K): copied from the user's Stitch screens
+ * (Home "Electric Mint & Jade", C1b Maps, C2 Shop, C3 Services, C4 Slot). White page, deep emerald actions, a mint
+ * gradient live card with frosted panels, a dark slate rates board, amber for held / rush / delay.
  * Import after Tailwind:  @import 'tailwindcss';  @import '@barber/ui/tokens.css';
  */
 
@@ -11,37 +13,73 @@
 @theme {
   --color-*: initial; /* no Tailwind default palette: only these tokens exist */
 
-  --color-bg: #ffffff;
-  --color-surface: #f5f6fa;
-  --color-text: #1b1b1f;
-  --color-text-muted: #62646e;
-  --color-border: #e1e3ea;
+  --color-bg: #ffffff; /* the page stays white */
+  --color-surface: #ffffff; /* cards */
+  --color-surface-low: #f6f8f7; /* list rows, unselected options */
+  --color-surface-high: #eaefec; /* chips, segmented controls, secondary buttons */
+  --color-text: #131b2e;
+  --color-text-muted: #3d4a42;
+  --color-border: #e1e7e4;
 
-  /* navigation, tiles, secondary buttons */
-  --color-primary: #1b4f9c;
+  /* deep emerald: selected chips, active tab, every main button */
+  --color-primary: #006948;
   --color-on-primary: #ffffff;
+  --color-action: var(--color-primary);
+  --color-on-action: var(--color-on-primary);
 
-  /* Book, Paid & Done, Start next, countdown ring */
-  --color-action: #d7263d;
-  --color-on-action: #ffffff;
+  /* bright mint: "you", live badges, free-now */
+  --color-live: #6cf8bb;
+  --color-on-live: #00513a;
+
+  /* dark slate board: today's rates, the chair tile */
+  --color-board: #0f172a;
+  --color-board-soft: #1e293b;
+  --color-on-board: #f1f5f9;
+  --color-board-accent: #34d399;
 
   /* status: always shown with text or an icon, never colour alone */
-  --color-ok: #1e7a46;
-  --color-ok-bg: #e3f3ea;
-  --color-warn: #8a5a00;
-  --color-warn-bg: #fdf0d2;
-  --color-late: #9f1239;
-  --color-late-bg: #fce7ee;
-  --color-neutral-badge: var(--color-text-muted); /* break / off */
-  --color-neutral-badge-bg: var(--color-border);
+  --color-ok: #006c49;
+  --color-ok-bg: #d1fae5;
+  --color-ok-edge: #a7f3d0;
+  --color-warn: #653e00; /* amber: held, rush hour, running late */
+  --color-warn-bg: #ffddb8;
+  --color-late: #93000a;
+  --color-late-bg: #ffdad6;
+  --color-neutral-badge: var(--color-text-muted); /* break / off / closed */
+  --color-neutral-badge-bg: var(--color-surface-high);
+
+  /* mint glass: the live card is a mint gradient; panels inside it are frosted glass */
+  --color-mint-from: #dcfce7;
+  --color-mint-via: #e8faf0;
+  --color-mint-to: #e2f7ec;
+  --color-glass: rgb(255 255 255 / 0.7);
+  --color-glass-solid: #f4fbf7; /* instead of glass when the user asks for reduced transparency */
+  --color-glass-edge: rgb(16 185 129 / 0.3);
+
+  /* key-free map (NearbyMap when no Google Maps key is set) */
+  --color-map-land: #f2f5fc; /* = the light map style's land (docs/map-style-light.json) */
+  --color-map-road: #ffffff;
+  --color-map-ring: #a7f3d0;
+  /* live traffic on the booking route (Routes API speed readings); normal traffic uses --color-primary */
+  --color-map-slow: #f59e0b;
+  --color-map-jam: #dc2626;
 
   /* ---------------------------------------------------------------- non-colour tokens */
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
-  --radius-card: 12px;
-  --radius-control: 10px;
+  /* Plus Jakarta Sans for everything, Space Grotesk for small labels (as in the Stitch screens). Neither has
+     Devanagari, so Hind follows for हिन्दी (M0-H). Variables are set by next/font in apps/web/app/layout.tsx. */
+  --font-sans:
+    var(--font-jakarta), var(--font-hind), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-hind), system-ui, sans-serif;
+  --font-label: var(--font-grotesk), var(--font-hind), system-ui, sans-serif;
+  --radius-hero: 24px; /* the live card */
+  --radius-card: 16px;
+  --radius-control: 12px;
   --radius-pill: 999px;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.08);
-  --shadow-sheet: 0 -4px 14px rgb(0 0 0 / 0.08);
+  --shadow-card: 0 0 0 1px var(--color-border), 0 10px 30px -8px rgb(19 27 46 / 0.06);
+  --shadow-mint: 0 0 0 1px var(--color-ok-edge), 0 10px 30px -5px rgb(19 27 46 / 0.05);
+  --shadow-float: 0 12px 32px -4px rgb(19 27 46 / 0.12);
+  --shadow-glow: 0 6px 16px -4px rgb(0 105 72 / 0.35);
+  --shadow-sheet: 0 -8px 24px rgb(19 27 46 / 0.06);
   --spacing-tap: 48px; /* customer tap target minimum (min-h-tap / min-w-tap) */
   --spacing-tap-counter: 56px; /* Counter Board tap target minimum */
 }
@@ -84,6 +122,11 @@
     color: var(--color-text);
     -webkit-tap-highlight-color: transparent;
   }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
   *,
   ::before,
   ::after {
@@ -92,5 +135,42 @@
   :focus-visible {
     outline: 3px solid var(--color-ring);
     outline-offset: 2px;
+  }
+}
+
+/* ---------------------------------------------------------------- 4. Mint glass utilities */
+/* The live card: a soft mint gradient that the glass panels inside it blur against. */
+@utility bg-mint {
+  background-image: linear-gradient(
+    180deg,
+    var(--color-mint-from),
+    var(--color-mint-via) 55%,
+    var(--color-mint-to)
+  );
+  box-shadow: var(--shadow-mint);
+}
+/* Frosted panel; falls back to a solid tint when the user asks for less transparency. */
+@utility glass {
+  background-color: var(--color-glass);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: inset 0 0 0 1px var(--color-glass-edge);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-glass-solid);
+    backdrop-filter: none;
+  }
+}
+/* Sticky header / bottom bars: white with a blur, as in the Stitch shells. */
+@utility bar-blur {
+  background-color: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(20px);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-surface);
+    backdrop-filter: none;
+  }
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }

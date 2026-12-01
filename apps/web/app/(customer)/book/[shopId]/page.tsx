@@ -1,9 +1,17 @@
-import { Button, SectionLabel } from '@barber/ui';
+import { cn } from '@barber/ui';
+import { ArrowRight, BadgeCheck, Bike, Clock, Lock, MapPin, Moon, Star, Store, Zap } from 'lucide-react';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { Dock, Label, Pill, StackBar } from '@/components/kit';
+import { ServicePicker } from '@/components/service-picker';
+import { ShopPhoto } from '@/components/shop-photo';
+import { HoldTimer } from '@/components/hold-timer';
 import { GoogleSignIn } from '@/components/sign-in';
-import { ServiceTiles } from '@/components/service-tiles';
+import { confirmBooking, holdSlot } from './actions';
 import { copy } from '@/lib/copy';
-import { isTile, shopDay } from '@/lib/data';
+import { origin as getOrigin } from '@/lib/origin';
+import { isTile, shopDay, travelTo } from '@/lib/data';
 import { clock, rupees } from '@/lib/format';
 import { serverNow } from '@/lib/now';
 import { DEFAULT_TILE } from '@/lib/settings';
@@ -11,52 +19,273 @@ import { supabaseServer } from '@/lib/supabase/server';
 
 export const metadata = { title: 'Book' };
 
-/** Booking skeleton: real slots from core findSlots; hold + confirm land in Milestone 2. Google sign-in only here (D3). */
+type Query = {
+  tile?: string;
+  step?: string;
+  services?: string;
+  at?: string;
+  until?: string; // hold expiry, set by holdSlot
+  taken?: string; // the picked time went to someone else
+  busy?: string; // the shop was busy confirming another booking
+};
+
+/**
+ * Booking, three steps on one route (Stitch C3 → C4 → confirm). Real slots from core findSlots; Continue takes a
+ * 2-minute hold (holdSlot) and Confirm runs core `book` (confirmBooking). Google sign-in only here (D3). Any barber (D7).
+ */
 export default async function Book({
   params,
   searchParams,
 }: {
   params: Promise<{ shopId: string }>;
-  searchParams: Promise<{ tile?: string }>;
+  searchParams: Promise<Query>;
 }) {
-  const [{ shopId }, { tile: asked }] = await Promise.all([params, searchParams]);
-  const tile = isTile(asked) ? asked : DEFAULT_TILE;
+  const [{ shopId }, q] = await Promise.all([params, searchParams]);
+  const tile = isTile(q.tile) ? q.tile : DEFAULT_TILE;
+  const step = q.step === '2' || q.step === '3' ? Number(q.step) : 1;
+  const asked = q.services?.split(',').filter(Boolean);
   const db = await supabaseServer();
   const [day, { data: auth }] = await Promise.all([
-    shopDay(db, shopId, serverNow(), tile),
+    shopDay(db, shopId, serverNow(), tile, asked),
     db.auth.getUser(),
   ]);
   if (!day) notFound();
-  const tz = day.info.timezone;
-  return (
-    <main className="mx-auto max-w-md space-y-4 p-4">
-      <h1 className="text-xl font-bold">{day.info.name}</h1>
-      <ServiceTiles selected={tile} />
-      {day.durationMin !== null ? (
-        <p className="text-text-muted tabular-nums">
-          {day.durationMin} min · {rupees(day.pricePaise)}
-        </p>
-      ) : (
-        <p className="text-text-muted">This salon doesn&apos;t offer that.</p>
-      )}
-      <section className="space-y-2">
-        <SectionLabel>Today</SectionLabel>
-        <ul className="grid grid-cols-3 gap-2">
-          {day.slots.slice(0, 18).map((s) => (
-            <li key={s.start}>
-              <Button variant="secondary" className="w-full tabular-nums" disabled>
-                {clock(s.start, tz)}
-              </Button>
-            </li>
-          ))}
-        </ul>
-        {day.slots.length === 0 && <p className="text-text-muted">{copy.noSlots}</p>}
-      </section>
-      {!auth.user && (
-        <section className="space-y-2">
-          <p className="text-sm text-text-muted">{copy.signInToBook}</p>
-          <GoogleSignIn next={`/book/${shopId}?tile=${tile}`} />
+  const { info } = day;
+  const tz = info.timezone;
+  const ids = day.tileIds ?? [];
+  const base = `/book/${shopId}?tile=${tile}`;
+  const withServices = (s: number) => `${base}&step=${s}&services=${ids.join(',')}`;
+  const chosen = day.slots.find((s) => String(s.start) === q.at) ?? day.slots[0];
+  const trip = step > 1 ? await travelTo(await getOrigin(), info) : null;
+  const names = day.state.services.filter((s) => ids.includes(s.id)).map((s) => s.name);
+
+  const header = (
+    <div className="flex items-center justify-between gap-2 px-1 pt-2">
+      <Pill tone="live">{copy.booking.step(step)}</Pill>
+      <span className="flex items-center gap-1 font-label text-xs text-text-muted">
+        <MapPin aria-hidden className="size-4 fill-primary/20 text-primary" /> {info.address}
+      </span>
+    </div>
+  );
+
+  if (step === 1) {
+    return (
+      <main className="mx-auto max-w-md space-y-4 px-4 pb-32">
+        <StackBar back={`/s/${info.slug}`} title={copy.booking.servicesTitle} />
+        {header}
+        <p className="px-1 text-sm text-text-muted">{copy.booking.servicesHint}</p>
+        <ServicePicker services={day.state.services} initial={ids} next={`${base}&step=2`} />
+        <section className="flex items-start gap-3.5 rounded-card bg-surface-low p-4">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-pill bg-ok-bg text-ok">
+            <BadgeCheck aria-hidden className="size-5" />
+          </span>
+          <span className="space-y-1">
+            <span className="flex flex-wrap items-center gap-2">
+              <strong className="text-sm">{copy.booking.barber}</strong>
+              <Pill tone="ok">{copy.booking.shopFlow}</Pill>
+            </span>
+            <span className="block text-xs leading-relaxed text-text-muted">{copy.booking.barberHint}</span>
+          </span>
         </section>
+      </main>
+    );
+  }
+
+  const summary = chosen && (
+    <span className="block">
+      <span className="block text-xs text-text-muted">{names.join(' + ')}</span>
+      <span className="font-semibold tabular-nums">
+        {copy.booking.when(clock(chosen.start, tz))} · {rupees(day.pricePaise)}
+      </span>
+    </span>
+  );
+
+  const until = Number(q.until) || 0;
+  const pickFields = chosen && (
+    <>
+      <input type="hidden" name="shopId" value={shopId} />
+      <input type="hidden" name="tile" value={tile} />
+      <input type="hidden" name="services" value={ids.join(',')} />
+      <input type="hidden" name="at" value={chosen.start} />
+    </>
+  );
+
+  if (step === 3) {
+    return (
+      <main className="mx-auto max-w-md space-y-4 px-4 pb-40">
+        <StackBar back={withServices(2)} title={copy.booking.confirmTitle} />
+        {header}
+        <section className="flex items-center gap-3 rounded-card bg-surface p-3 shadow-card">
+          <ShopPhoto photos={info.photos} alt="" sizes="72px" className="size-18 shrink-0" />
+          <span className="min-w-0">
+            <span className="block font-bold">{info.name}</span>
+            {summary}
+            <span className="block text-xs text-text-muted">{copy.booking.payAtShop}</span>
+          </span>
+        </section>
+        <p className="rounded-card bg-ok-bg p-4 text-sm text-ok">{copy.booking.alerts}</p>
+        {!auth.user && (
+          <section className="space-y-2 rounded-card bg-surface p-4 shadow-card">
+            <p className="text-sm text-text-muted">{copy.signInToBook}</p>
+            <GoogleSignIn next={`${withServices(3)}&at=${chosen?.start ?? ''}&until=${until}`} />
+          </section>
+        )}
+        {q.busy && (
+          <p className="rounded-card bg-warn-bg p-3 text-sm font-semibold text-warn">{copy.booking.busy}</p>
+        )}
+        <Dock className="space-y-2">
+          <form action={confirmBooking}>
+            {pickFields}
+            <button
+              type="submit"
+              disabled={!auth.user || !chosen}
+              className="flex min-h-tap w-full items-center justify-center gap-2 rounded-md bg-primary font-bold text-on-primary shadow-glow active:scale-[0.99] disabled:opacity-50"
+            >
+              {copy.booking.confirm}
+            </button>
+          </form>
+          {until > 0 && <HoldTimer until={until} />}
+        </Dock>
+      </main>
+    );
+  }
+
+  // step 2: pick a slot (C4)
+  const soon = day.slots.slice(0, 4);
+  const later = day.slots.slice(4, 12);
+  const slotGroup = (title: string, icon: ReactNode, slots: typeof day.slots) =>
+    slots.length > 0 && (
+      <section className="space-y-2">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+          {icon} {title}
+        </h2>
+        <ul className="grid grid-cols-2 gap-2.5">
+          {slots.map((s) => {
+            const on = s.start === chosen?.start;
+            return (
+              <li key={s.start}>
+                <Link
+                  href={`${withServices(2)}&at=${s.start}`}
+                  aria-current={on ? 'true' : undefined}
+                  scroll={false}
+                  className={cn(
+                    'flex min-h-tap flex-col gap-1 rounded-card p-3 active:scale-[0.98]',
+                    on ? 'bg-primary text-on-primary shadow-glow' : 'bg-surface shadow-card',
+                  )}
+                >
+                  <span className="flex items-center justify-between">
+                    <span className="font-label font-bold tabular-nums">{clock(s.start, tz)}</span>
+                    {on ? (
+                      <span className="rounded-sm bg-on-primary/15 px-1.5 py-0.5 font-label text-[10px] font-bold uppercase">
+                        {copy.booking.selectedTag}
+                      </span>
+                    ) : (
+                      <span aria-hidden className="size-2 rounded-pill bg-primary" />
+                    )}
+                  </span>
+                  <span className={cn('text-xs', on ? 'opacity-90' : 'text-text-muted')}>
+                    {copy.booking.anyBarber}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+
+  return (
+    <main className="mx-auto max-w-md space-y-4 px-4 pb-44">
+      <StackBar back={withServices(1)} title={copy.booking.pickTitle} />
+      <div className="flex items-center justify-between gap-2 px-1 pt-2">
+        <Pill tone="live">{copy.booking.step(2)}</Pill>
+        <Pill>
+          <Store aria-hidden className="size-3.5" /> {info.name}
+        </Pill>
+      </div>
+
+      <p className="flex items-center gap-2 rounded-card bg-warn-bg p-3 text-sm font-semibold text-warn">
+        <Zap aria-hidden className="size-5 shrink-0 fill-warn" /> {copy.booking.held}
+      </p>
+      {q.taken && (
+        <p role="alert" className="rounded-card bg-late-bg p-3 text-sm font-semibold text-late">
+          {copy.booking.taken}
+        </p>
+      )}
+
+      <section className="space-y-2">
+        <Label>{copy.booking.selectDate}</Label>
+        <ul className="flex gap-2">
+          <li className="flex flex-col rounded-card bg-primary px-4 py-2.5 text-on-primary shadow-glow">
+            <span className="font-label font-semibold">{copy.shop.today}</span>
+          </li>
+          <li className="flex flex-col rounded-card bg-surface-high px-4 py-2.5 text-text-muted opacity-60">
+            <span className="font-label font-semibold">{copy.booking.tomorrow}</span>
+            <span className="font-label text-[10px]">{copy.booking.soon}</span>
+          </li>
+        </ul>
+      </section>
+
+      <section className="flex items-center justify-between gap-3 rounded-card bg-surface-low p-3">
+        <span className="flex min-w-0 items-center gap-3">
+          <ShopPhoto photos={info.photos} alt="" sizes="40px" className="size-10 shrink-0" />
+          <span className="min-w-0">
+            <span className="block truncate font-semibold">{info.name}</span>
+            <span className="block truncate text-xs text-text-muted">{names.join(' + ')}</span>
+          </span>
+        </span>
+        {info.rating !== null && (
+          <span className="flex shrink-0 items-center gap-1 rounded-pill bg-surface px-2.5 py-1 font-label text-xs font-bold shadow-card">
+            <Star aria-hidden className="size-3.5 fill-warn text-warn" /> {info.rating}
+          </span>
+        )}
+      </section>
+
+      {day.slots.length === 0 && (
+        <p className="rounded-card bg-surface-low p-4 text-center text-text-muted">
+          {ids.length ? copy.shop.noSlots : copy.booking.noService}
+        </p>
+      )}
+      {slotGroup(copy.shop.soonest, <Clock aria-hidden className="size-4 text-primary" />, soon)}
+      {slotGroup(copy.booking.later, <Moon aria-hidden className="size-4 text-text-muted" />, later)}
+
+      {chosen && trip && (
+        <section className="flex items-start gap-3 rounded-card bg-surface-low p-3.5">
+          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-pill bg-live text-on-live">
+            <Bike aria-hidden className="size-4" />
+          </span>
+          <span className="space-y-1">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <strong className="text-sm tabular-nums">
+                {clock(chosen.start, tz)} · {copy.booking.anyBarber}
+              </strong>
+              <Pill tone="live">{copy.booking.onTrack}</Pill>
+            </span>
+            <span className="block text-xs leading-relaxed text-text-muted">
+              {copy.booking.leaveAround(clock(trip.leaveFor(chosen.start), tz), trip.minutes)}
+            </span>
+          </span>
+        </section>
+      )}
+
+      {chosen && (
+        <Dock className="space-y-2">
+          <div className="flex items-center justify-between gap-2 px-1">
+            {summary}
+            <span className="flex shrink-0 items-center gap-1 font-label text-xs text-primary">
+              <Lock aria-hidden className="size-4" /> 2 min
+            </span>
+          </div>
+          <form action={holdSlot}>
+            {pickFields}
+            <button
+              type="submit"
+              className="flex min-h-tap w-full items-center justify-center gap-2 rounded-md bg-primary font-bold text-on-primary shadow-glow active:scale-[0.99] w-full"
+            >
+              {copy.booking.continue} <ArrowRight aria-hidden className="size-5" />
+            </button>
+          </form>
+        </Dock>
       )}
     </main>
   );

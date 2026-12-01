@@ -6,7 +6,7 @@ export type Language = 'en' | 'hinglish' | 'hi';
 export type Theme = 'light' | 'dark' | 'system';
 
 export const settings = {
-  appName: process.env.NEXT_PUBLIC_APP_NAME || 'AppName', // placeholder until branding (M0-G)
+  appName: process.env.NEXT_PUBLIC_APP_NAME || 'SalonChalo', // brand name, still one value (M0-G)
   language: 'en' as Language, // English first; Hinglish / हिन्दी after Stage 1 (M0-H, lib/copy.ts)
   theme: 'light' as Theme, // tokens.css has no dark variant yet
   haptics: true, // "leave now" and booking confirmation
@@ -16,6 +16,8 @@ export const settings = {
     lat: Number(process.env.NEXT_PUBLIC_DEFAULT_LAT ?? 26.4744),
     lng: Number(process.env.NEXT_PUBLIC_DEFAULT_LNG ?? 80.2934),
     label: 'Kakadeo, Kanpur',
+    area: 'Kakadeo',
+    detail: 'Kanpur, Uttar Pradesh',
   },
 };
 

@@ -3,7 +3,7 @@ import { BottomNav } from '@/components/bottom-nav';
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="pb-20">
+    <div className="pb-24">
       {children}
       <BottomNav />
     </div>

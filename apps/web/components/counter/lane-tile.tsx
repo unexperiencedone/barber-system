@@ -1,5 +1,6 @@
 import type { LaneView } from '@barber/core';
-import { Button, Card, StatusBadge, type StatusTone } from '@barber/ui';
+import { Card, StatusBadge, type StatusTone } from '@barber/ui';
+import { CommandButton } from '@/components/counter/counter-actions';
 import { copy } from '@/lib/copy';
 import { clock, rupees } from '@/lib/format';
 
@@ -18,7 +19,7 @@ const LABEL: Record<LaneView['status'], string> = {
 
 /**
  * Counter X: one tile per barber, in chair order. `canAct` = this person may work this lane;
- * `showMoney` = this role may see amounts (barbers never do, M0-F). Buttons are wired in Milestone 1.
+ * `showMoney` = this role may see amounts (barbers never do, M0-F). Every button is one core command.
  */
 export function LaneTile({
   lane,
@@ -61,21 +62,21 @@ export function LaneTile({
               </p>
               {canAct && (
                 <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Button size="counter" variant="secondary">
-                    Still cutting
-                  </Button>
-                  <Button size="counter" variant="secondary">
-                    Done
-                  </Button>
+                  <CommandButton
+                    cmd={{ type: 'ack_overrun', bookingId: s.bookingId }}
+                    label="Still cutting"
+                    done="Kept in the chair"
+                  />
+                  <CommandButton
+                    cmd={{ type: 'free_chair', bookingId: s.bookingId }}
+                    label="Done"
+                    done="Chair free, payment pending"
+                  />
                 </div>
               )}
             </div>
           )}
-          {canAct && (
-            <Button size="counter" variant="action" className="w-full">
-              Paid &amp; Done
-            </Button>
-          )}
+          {canAct && <PaidButtons bookingId={s.bookingId} />}
         </div>
       )}
 
@@ -88,11 +89,7 @@ export function LaneTile({
             {b.customerName || 'Customer'}
             {amount(b.totalPaise)}
           </span>
-          {canAct && (
-            <Button size="counter" variant="secondary">
-              Log payment
-            </Button>
-          )}
+          {canAct && <PaidButtons bookingId={b.bookingId} />}
         </div>
       ))}
 
@@ -103,15 +100,46 @@ export function LaneTile({
             <span className="tabular-nums">{clock(lane.next.start, timeZone)}</span>
             {lane.next.arrived && ' · here'}
           </span>
-          {canAct && !s && lane.status === 'free' && (
-            <Button size="counter" variant="action">
-              Start next
-            </Button>
-          )}
+          {canAct &&
+            lane.status === 'free' &&
+            (lane.next.arrived ? (
+              <CommandButton
+                variant="action"
+                cmd={{ type: 'start', bookingId: lane.next.bookingId, barberId: lane.barberId }}
+                label="Start next"
+                done={`Started ${lane.next.customerName || 'customer'}`}
+              />
+            ) : (
+              <CommandButton
+                cmd={{ type: 'mark_arrived', bookingId: lane.next.bookingId, override: true }}
+                label="Here"
+                done="Marked as here"
+              />
+            ))}
         </div>
       ) : (
         lane.status === 'free' && <p className="mt-auto text-sm text-text-muted">No one waiting</p>
       )}
     </Card>
+  );
+}
+
+/** Paid & Done (M0-I: staff confirm UPI themselves). */
+function PaidButtons({ bookingId }: { bookingId: string }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <CommandButton
+        variant="action"
+        cmd={{ type: 'complete', bookingId, method: 'upi' }}
+        label="Paid UPI"
+        done="Paid by UPI"
+      />
+      <CommandButton
+        variant="action"
+        cmd={{ type: 'complete', bookingId, method: 'cash' }}
+        label="Paid cash"
+        done="Paid in cash"
+      />
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-# AppName: barber slot booking (Milestone 0)
+# SalonChalo: barber slot booking (Milestone 0)
 
 A PWA that tells a customer **when to leave home** and seats them on time, plus a Counter Board for the shop.
 Product name, language, dark mode and haptics/chimes are settings (`apps/web/lib/settings.ts`), not decisions yet.

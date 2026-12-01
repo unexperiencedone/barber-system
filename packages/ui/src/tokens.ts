@@ -54,6 +54,22 @@ export const TEXT_PAIRS: [fg: string, bg: string][] = [
   ['warn', 'bg'],
   ['late', 'bg'],
   ['neutral-badge', 'neutral-badge-bg'],
+  // mint glass card and its frosted panels
+  ['text', 'mint-from'],
+  ['text-muted', 'mint-from'],
+  ['ok', 'mint-from'],
+  ['text-muted', 'glass-solid'],
+  // surfaces, live badge and the dark board
+  ['text', 'surface-high'],
+  ['text-muted', 'surface-low'],
+  ['text-muted', 'surface-high'],
+  ['primary', 'surface-high'],
+  ['on-live', 'live'],
+  ['on-board', 'board'],
+  ['on-board', 'board-soft'],
+  ['board-accent', 'board'],
+  ['board-accent', 'board-soft'],
+  ['warn', 'surface'],
 ];
 
 export const AA_BODY = 4.5;

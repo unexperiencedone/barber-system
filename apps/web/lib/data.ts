@@ -4,21 +4,31 @@
  */
 import 'server-only';
 import {
+  addableServices,
+  counterView,
   createTravel,
   defaultParams,
   earliestSlot,
+  fetchNearbySalons,
+  fetchRoute,
+  haversineKm,
+  withoutPartners,
   findSlots,
   nextFree,
   pinState,
   rankNearby,
   serviceDuration,
   servicesById,
+  timeToLeave,
+  toMinutes,
   trackerView,
   type LatLng,
   type ShopState,
 } from '@barber/core';
 import { loadShopState, shopsNear, type Db } from '@barber/db';
 import { DEFAULT_TILE, SERVICE_TILES, type TileKey } from './settings';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** One provider per server process, so the 10-min travel cache is shared across requests (D6). */
 const travel = createTravel({ apiKey: process.env.GOOGLE_ROUTES_API_KEY, fetch, now: () => Date.now() });
@@ -56,6 +66,8 @@ export async function nearby(db: Db, origin: LatLng, tile: TileKey, now: number)
         earliestStart: (from: number) => earliestSlot(day.state, ids, now, from)?.start ?? null,
         extra: {
           info: day.info,
+          at: { lat: s.lat, lng: s.lng }, // for the Home map pins
+          services: day.state.services, // for the rates board
           pricePaise: services.reduce((sum, x) => sum + x.pricePaise, 0),
           travelSource: times.get(s.id)!.source,
         },
@@ -66,13 +78,15 @@ export async function nearby(db: Db, origin: LatLng, tile: TileKey, now: number)
   return rankNearby(candidates, now).map((r) => ({ ...r, ...extra.get(r.shopId)! }));
 }
 
-/** Last completed visits, one per (shop, service set) — Home "Previous bookings" + Rebook (§3.6). */
+/** Last completed visits, one per (shop, service set): Home "Previous bookings" wallet + Rebook (§3.6). */
 export async function previousBookings(db: Db) {
   const { data: auth } = await db.auth.getUser();
   if (!auth.user) return [];
   const { data } = await db
     .from('bookings')
-    .select('id, shop_id, slot_start, shops(name, slug), booking_items(services(name))')
+    .select(
+      'id, shop_id, slot_start, total_paise, shops(name, slug, photos, timezone), booking_items(service_id, services(name))',
+    )
     .eq('customer_id', auth.user.id)
     .eq('status', 'completed')
     .order('slot_start', { ascending: false })
@@ -84,6 +98,11 @@ export async function previousBookings(db: Db) {
       shopId: b.shop_id,
       shopName: b.shops?.name ?? '',
       shopSlug: b.shops?.slug ?? '',
+      photos: b.shops?.photos ?? [],
+      timezone: b.shops?.timezone ?? 'Asia/Kolkata',
+      at: Date.parse(b.slot_start),
+      totalPaise: b.total_paise,
+      serviceIds: b.booking_items.map((i) => i.service_id),
       services: b.booking_items.map((i) => i.services?.name ?? '').sort(),
     }))
     .filter((b) => {
@@ -93,28 +112,95 @@ export async function previousBookings(db: Db) {
     .slice(0, defaultParams.rebookCount);
 }
 
+/** A finished booking (done, cancelled or missed) for its details page; RLS: the customer's own only. */
+export async function pastBooking(db: Db, bookingId: string) {
+  if (!UUID.test(bookingId)) return null;
+  const { data } = await db
+    .from('bookings')
+    .select(
+      'id, code, status, slot_start, started_at, ended_at, total_paise, shop_id, barbers(name), shops(name, slug, address, photos, timezone), booking_items(service_id, price_paise, services(name)), payments(method)',
+    )
+    .eq('id', bookingId)
+    .maybeSingle();
+  if (!data || !['completed', 'cancelled', 'no_show'].includes(data.status)) return null;
+  return {
+    id: data.id,
+    code: data.code,
+    status: data.status,
+    at: Date.parse(data.slot_start),
+    startedAt: data.started_at ? Date.parse(data.started_at) : null,
+    endedAt: data.ended_at ? Date.parse(data.ended_at) : null,
+    // whole minutes in the chair (core does the arithmetic; the golden rule)
+    minutes:
+      data.started_at && data.ended_at
+        ? Math.round(toMinutes(Date.parse(data.ended_at) - Date.parse(data.started_at)))
+        : null,
+    barberName: data.barbers?.name ?? null,
+    totalPaise: data.total_paise,
+    shopId: data.shop_id,
+    shop: data.shops,
+    items: data.booking_items.map((i) => ({
+      id: i.service_id,
+      name: i.services?.name ?? '',
+      pricePaise: i.price_paise,
+    })),
+    method: data.payments?.[0]?.method ?? null,
+  };
+}
+
+/** Road route for the tracker map, cached 10 min per (origin cell, shop) like travel times (D6). */
+const routes = new Map<string, { value: Awaited<ReturnType<typeof fetchRoute>>; expires: number }>();
+export async function routeTo(origin: LatLng, shop: { id: string; lat: number; lng: number }) {
+  const cell = (x: number) => Math.round(x / defaultParams.travelCacheCellDeg);
+  const key = `${cell(origin.lat)}:${cell(origin.lng)}:${shop.id}`;
+  const hit = routes.get(key);
+  if (hit && hit.expires > Date.now()) return hit.value;
+  const value = await fetchRoute({ apiKey: process.env.GOOGLE_ROUTES_API_KEY, fetch }, origin, shop);
+  routes.set(key, { value, expires: Date.now() + defaultParams.travelCacheMin * 60_000 });
+  return value;
+}
+
 /** The tile matching a previous visit's services ("default = last service"). */
 export const tileFor = (services: string[] | undefined): TileKey =>
   SERVICE_TILES.find((t) => [...t.services].sort().join('+') === services?.join('+'))?.key ?? DEFAULT_TILE;
 
-/** Maps tab: nearby shops with their pin state (§3.4). */
-export async function mapPins(db: Db, origin: LatLng, now: number) {
+/** Maps tab (C1b): nearby shops with their pin state (§3.4) for one service tile, plus photo and price. */
+export async function mapPins(db: Db, origin: LatLng, now: number, tile: TileKey = DEFAULT_TILE) {
   const shops = await shopsNear(db, origin, defaultParams.nearbyRadiusKm);
   return Promise.all(
     shops.map(async (s) => {
       const day = await loadShopState(db, s.id, now);
-      const ids = day && tileServices(day.state, DEFAULT_TILE);
+      const ids = day && tileServices(day.state, tile);
       const next = day && ids ? nextFree(day.state, ids, now) : null;
-      return { ...s, next, pin: pinState(next, now), timezone: day?.info.timezone ?? 'Asia/Kolkata' };
+      return {
+        ...s,
+        next,
+        pin: pinState(next, now),
+        timezone: day?.info.timezone ?? 'Asia/Kolkata',
+        photos: day?.info.photos ?? [],
+        pricePaise:
+          day && ids ? servicesById(day.state, ids).reduce((sum, x) => sum + x.pricePaise, 0) : null,
+      };
     }),
   );
 }
 
-/** Shop page / booking: catalogue, live next free, and today's slots for a set of services. */
-export async function shopDay(db: Db, shopId: string, now: number, tile: TileKey = DEFAULT_TILE) {
+/**
+ * Shop page / booking: catalogue, live next free, today's slots for a set of services, and chair statuses.
+ * `serviceIds` (C3 checklist) wins over `tile` when given; unknown ids are dropped.
+ */
+export async function shopDay(
+  db: Db,
+  shopId: string,
+  now: number,
+  tile: TileKey = DEFAULT_TILE,
+  serviceIds?: string[],
+) {
+  if (!UUID.test(shopId)) return null; // a typo'd or old link is a 404, not a Postgres cast error
   const day = await loadShopState(db, shopId, now);
   if (!day) return null;
-  const ids = tileServices(day.state, tile);
+  const picked = serviceIds?.filter((id) => day.state.services.some((s) => s.id === id));
+  const ids = picked?.length ? picked : tileServices(day.state, tile);
   const services = ids ? servicesById(day.state, ids) : [];
   return {
     ...day,
@@ -122,7 +208,20 @@ export async function shopDay(db: Db, shopId: string, now: number, tile: TileKey
     durationMin: services.length ? serviceDuration(services) : null,
     pricePaise: services.reduce((sum, s) => sum + s.pricePaise, 0),
     slots: ids ? findSlots(day.state, ids, now) : [],
+    // customer side: chair number and status only, never the barber's or customer's name
+    chairs: counterView(day.state, now).lanes.map((l, i) => ({
+      chairNo: l.chairNo ?? i + 1,
+      status: l.status,
+    })),
   };
+}
+
+/** Travel minutes from `origin` to one shop (D6), and "leave home" for a seat time (core timeToLeave). */
+export async function travelTo(origin: LatLng, shop: { id: string; lat: number; lng: number }) {
+  const est = (await travel.estimate(origin, [{ id: shop.id, at: { lat: shop.lat, lng: shop.lng } }])).get(
+    shop.id,
+  )!;
+  return { minutes: est.minutes, leaveFor: (seatAt: number) => timeToLeave(seatAt, est.minutes) };
 }
 
 export async function tracker(db: Db, bookingId: string, now: number) {
@@ -130,10 +229,58 @@ export async function tracker(db: Db, bookingId: string, now: number) {
   if (!data) return null;
   const day = await loadShopState(db, data.shop_id, now);
   const view = day && trackerView(day.state, bookingId, now);
-  return view && { view, info: day.info };
+  return (
+    view && {
+      view,
+      info: day.info,
+      services: day.state.services,
+      // what the customer could still add without moving anyone (core add_service fit mode)
+      addable: addableServices(day.state, bookingId, now).map((x) => ({
+        id: x.id,
+        name: x.name,
+        pricePaise: x.pricePaise,
+        minutes: x.baseMin,
+      })),
+    }
+  );
+}
+
+/** The signed-in customer's soonest live booking (Home live card), or null. */
+export async function liveBooking(db: Db, now: number) {
+  const { data: auth } = await db.auth.getUser();
+  if (!auth.user) return null;
+  const { data } = await db
+    .from('bookings')
+    .select('id')
+    .eq('customer_id', auth.user.id)
+    .in('status', ['confirmed', 'arrived', 'in_service'])
+    .order('slot_start')
+    .limit(1)
+    .maybeSingle();
+  return data && tracker(db, data.id, now);
 }
 
 /** One shop's day for staff screens. Access is checked by the shop layout (lib/access.ts) and by RLS. */
 export async function staffDay(db: Db, shopId: string, now: number) {
   return loadShopState(db, shopId, now);
+}
+
+/** Has the customer already told the shop "I'm on my way" for this booking? (events are staff-readable only) */
+export async function onWaySent(bookingId: string) {
+  const { adminDb } = await import('./server/admin');
+  const { count } = await adminDb()
+    .from('booking_events')
+    .select('id', { count: 'exact', head: true })
+    .eq('booking_id', bookingId)
+    .eq('command', 'on_my_way');
+  return (count ?? 0) > 0;
+}
+
+/**
+ * Salons Google knows near `origin` that aren't on SalonChalo (Maps tab; core `fetchNearbySalons`). Not cached:
+ * Google's terms only let us keep place ids, so each Maps tab load is one Nearby Search (Pro fields only).
+ */
+export async function googleSalons(origin: LatLng, partners: LatLng[]) {
+  const found = await fetchNearbySalons({ apiKey: process.env.GOOGLE_ROUTES_API_KEY, fetch }, origin);
+  return withoutPartners(found, partners).map((g) => ({ ...g, distanceKm: haversineKm(origin, g.at) }));
 }

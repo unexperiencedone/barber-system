@@ -1,5 +1,6 @@
-import { Card, SectionLabel } from '@barber/ui';
+import { User } from 'lucide-react';
 import Link from 'next/link';
+import { Label } from '@/components/kit';
 import { SignOut } from '@/components/sign-in';
 import { settings } from '@/lib/settings';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -19,9 +20,16 @@ export default async function Account() {
   const { data } = await (await supabaseServer()).auth.getUser();
   return (
     <main className="mx-auto max-w-md space-y-4 p-4">
-      <h1 className="text-2xl font-bold">Account</h1>
-      <Card className="flex items-center justify-between">
-        <span>{data.user ? (data.user.email ?? data.user.phone) : 'Not signed in'}</span>
+      <h1 className="text-2xl font-extrabold">Account</h1>
+      <section className="flex items-center justify-between gap-3 rounded-card bg-surface p-4 shadow-card">
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-pill bg-board text-on-board ring-2 ring-board-accent">
+            <User aria-hidden className="size-5" />
+          </span>
+          <span className="truncate font-semibold">
+            {data.user ? (data.user.email ?? data.user.phone) : 'Not signed in'}
+          </span>
+        </span>
         {data.user ? (
           <SignOut />
         ) : (
@@ -29,12 +37,12 @@ export default async function Account() {
             Sign in
           </Link>
         )}
-      </Card>
+      </section>
       <section className="space-y-2">
-        <SectionLabel>Settings</SectionLabel>
-        <dl className="divide-y rounded-card border">
+        <Label className="px-1">Settings</Label>
+        <dl className="divide-y divide-border overflow-hidden rounded-card bg-surface-low">
           {ROWS.map(([k, v]) => (
-            <div key={k} className="flex min-h-tap items-center justify-between px-3">
+            <div key={k} className="flex min-h-tap items-center justify-between px-4">
               <dt>{k}</dt>
               <dd className="text-text-muted">{v}</dd>
             </div>
