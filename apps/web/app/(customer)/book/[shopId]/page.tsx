@@ -14,7 +14,7 @@ import { origin as getOrigin } from '@/lib/origin';
 import { isTile, shopDay, travelTo } from '@/lib/data';
 import { clock, rupees } from '@/lib/format';
 import { serverNow } from '@/lib/now';
-import { DEFAULT_TILE } from '@/lib/settings';
+import { DEFAULT_TILE, settings } from '@/lib/settings';
 import { supabaseServer } from '@/lib/supabase/server';
 
 export const metadata = { title: 'Book' };
@@ -127,7 +127,10 @@ export default async function Book({
         {!auth.user && (
           <section className="space-y-2 rounded-card bg-surface p-4 shadow-card">
             <p className="text-sm text-text-muted">{copy.signInToBook}</p>
-            <GoogleSignIn next={`${withServices(3)}&at=${chosen?.start ?? ''}&until=${until}`} />
+            <GoogleSignIn
+              next={`${withServices(3)}&at=${chosen?.start ?? ''}&until=${until}`}
+              clientId={settings.googleClientId}
+            />
           </section>
         )}
         {q.busy && (

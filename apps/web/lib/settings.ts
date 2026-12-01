@@ -11,6 +11,9 @@ export const settings = {
   theme: 'light' as Theme, // tokens.css has no dark variant yet
   haptics: true, // "leave now" and booking confirmation
   chimes: true, // Counter Board actions and the watchdog question
+  // Google OAuth web client id (public, not a secret): our own Google button. Server-side only; pages pass it down.
+  googleClientId:
+    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || process.env.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID || '',
   demoLogin: process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true' && process.env.NODE_ENV !== 'production',
   defaultLocation: {
     lat: Number(process.env.NEXT_PUBLIC_DEFAULT_LAT ?? 26.4744),

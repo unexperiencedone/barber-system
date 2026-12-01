@@ -21,6 +21,8 @@ export const copy = {
   shift: 'Shift',
   signInToBook: 'Sign in to book (your slot stays held)',
   continueGoogle: 'Continue with Google',
+  signingIn: 'Signing you in…',
+  googleFailed: "Google sign-in didn't go through. Please try again.",
   nav: { home: 'Home', maps: 'Maps', bookings: 'Bookings', account: 'Account' },
   map: {
     title: (service: string) => `Where ${service} is free next`,

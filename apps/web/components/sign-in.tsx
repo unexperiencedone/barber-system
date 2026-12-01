@@ -2,23 +2,30 @@
 import { Button } from '@barber/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { GoogleButton } from '@/components/google-button';
 import { copy } from '@/lib/copy';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 
 const input = 'min-h-tap w-full rounded-md border bg-bg px-3 text-base';
 
-/** Customers: Google, asked only when they book (D3). Browsing never needs an account. */
-export function GoogleSignIn({ next }: { next: string }) {
-  const signIn = () =>
+/**
+ * Customers: Google, asked only when they book (D3). Browsing never needs an account.
+ * Our own Google button when a client id is set (Google then names SalonChalo, not Supabase); otherwise, or if
+ * Google's script can't load, the redirect through Supabase.
+ */
+export function GoogleSignIn({ next, clientId }: { next: string; clientId: string }) {
+  const finish = useFinish(next);
+  const redirect = () =>
     supabaseBrowser().auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     });
-  return (
-    <Button variant="primary" className="w-full" onClick={signIn}>
+  const fallback = (
+    <Button variant="primary" className="w-full" onClick={redirect}>
       {copy.continueGoogle}
     </Button>
   );
+  return clientId ? <GoogleButton clientId={clientId} onSignedIn={finish} fallback={fallback} /> : fallback;
 }
 
 function useFinish(next: string) {

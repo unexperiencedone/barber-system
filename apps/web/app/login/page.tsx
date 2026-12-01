@@ -19,7 +19,7 @@ export default async function Login({
     <main className="mx-auto max-w-md space-y-6 p-4">
       <h1 className="text-2xl font-bold">Sign in to {settings.appName}</h1>
       {as === 'customer' ? (
-        <GoogleSignIn next={to} />
+        <GoogleSignIn next={to} clientId={settings.googleClientId} />
       ) : (
         <section className="space-y-2">
           <SectionLabel>Shop staff</SectionLabel>
