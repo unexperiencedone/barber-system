@@ -1,7 +1,7 @@
 -- Database tests (pgTAP), run with `pnpm db:test`. Each test runs in a transaction that is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(31);
 
 -- ---------------------------------------------------------------- the no-double-booking rule (§3.2)
 \set raju '\'22222222-0000-0000-0000-000000000001\''
@@ -92,6 +92,61 @@ select is((select status::text from public.bookings where id = '99999999-0000-00
   'a barber cannot change a booking in another lane');
 select is((select status::text from public.bookings where id = '99999999-0000-0000-0000-000000000011'), 'arrived',
   'a barber can approve check-in in their own lane');
+
+-- ---------------------------------------------------------------- customers write only through commands (T18)
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"33333333-0000-0000-0000-000000000004","role":"authenticated"}';
+select throws_ok(
+  $$ insert into public.bookings (shop_id, customer_id, slot_start, planned_end, expected_end)
+     values ('11111111-0000-0000-0000-000000000001', '33333333-0000-0000-0000-000000000004',
+             '2030-01-04 10:00+05:30', '2030-01-04 10:25+05:30', '2030-01-04 10:25+05:30') $$,
+  '42501', null, 'a customer cannot insert a booking directly');
+update public.bookings set total_paise = 0 where customer_id = '33333333-0000-0000-0000-000000000004';
+select throws_ok(
+  $$ select public.apply_changes('11111111-0000-0000-0000-000000000001', '[]', '[]') $$,
+  '42501', null, 'only the server (secret key) may call apply_changes');
+reset role;
+select ok((select bool_and(total_paise > 0) from public.bookings where customer_id = '33333333-0000-0000-0000-000000000004'),
+  'a customer cannot change their own booking directly');
+
+-- ---------------------------------------------------------------- apply_changes (T16)
+set local role service_role;
+select lives_ok($$ select public.apply_changes('11111111-0000-0000-0000-000000000001',
+  '[{"table":"bookings","op":"insert","row":{"id":"99999999-0000-0000-0000-000000000020","code":"ZZ22",
+     "barber_id":"22222222-0000-0000-0000-000000000002","status":"confirmed","source":"app",
+     "slot_start":"2030-01-05T04:30:00.000Z","planned_end":"2030-01-05T04:55:00.000Z","expected_end":"2030-01-05T04:55:00.000Z",
+     "total_paise":15000,"items":[{"service_id":"44444444-0000-0000-0000-000000000001","price_paise":15000,"planned_min":20,"added_mid_chair":false}]}}]',
+  '[{"id":"99999999-0000-0000-0000-000000000021","booking_id":"99999999-0000-0000-0000-000000000020","command":"book",
+     "from_status":null,"to_status":"confirmed","actor_id":null,"source":"button","at":"2030-01-05T04:00:00.000Z"}]') $$,
+  'apply_changes inserts a booking with its items and event');
+select is((select count(*)::int from public.booking_items where booking_id = '99999999-0000-0000-0000-000000000020'), 1,
+  'booking items are written with the booking');
+select is((select command from public.booking_events where booking_id = '99999999-0000-0000-0000-000000000020'), 'book',
+  'the audit event is written in the same transaction');
+select lives_ok($$ select public.apply_changes('11111111-0000-0000-0000-000000000001',
+  '[{"table":"bookings","op":"update","id":"99999999-0000-0000-0000-000000000020","before":{"status":"confirmed"},"after":{"status":"arrived"}}]', '[]') $$,
+  'an update applies when the before values still match');
+select throws_ok($$ select public.apply_changes('11111111-0000-0000-0000-000000000001',
+  '[{"table":"bookings","op":"update","id":"99999999-0000-0000-0000-000000000020","before":{"status":"confirmed"},"after":{"status":"cancelled"}}]', '[]') $$,
+  '40001', null, 'a stale update is refused (someone changed the row first)');
+select throws_ok($$ select public.apply_changes('11111111-0000-0000-0000-000000000001',
+  '[{"table":"bookings","op":"insert","row":{"id":"99999999-0000-0000-0000-000000000022","code":"ZZ23",
+     "barber_id":"22222222-0000-0000-0000-000000000002","status":"confirmed","source":"app",
+     "slot_start":"2030-01-05T04:40:00.000Z","planned_end":"2030-01-05T05:05:00.000Z","expected_end":"2030-01-05T05:05:00.000Z"}}]', '[]') $$,
+  '23P01', null, 'apply_changes still hits the no-double-booking rule');
+select is((select shop_id::text from public.bookings where id = '99999999-0000-0000-0000-000000000020'),
+  '11111111-0000-0000-0000-000000000001', 'inserted rows are scoped to the shop passed in');
+reset role;
+
+-- ---------------------------------------------------------------- day auto-close (§9.1)
+set local role service_role;
+select public.close_day('11111111-0000-0000-0000-000000000001', '2030-01-05');
+select public.close_day('11111111-0000-0000-0000-000000000001', '2030-01-05');
+reset role;
+select is((select count(*)::int from public.day_ledgers where shop_id = '11111111-0000-0000-0000-000000000001'
+  and date = '2030-01-05' and closed_at is not null), 1, 'close_day closes a day once (idempotent)');
+select ok((select totals ? 'revenuePaise' from public.day_ledgers where shop_id = '11111111-0000-0000-0000-000000000001'
+  and date = '2030-01-05'), 'close_day snapshots the cashbook totals');
 
 select * from finish();
 rollback;

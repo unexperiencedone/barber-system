@@ -72,10 +72,11 @@ begin
   from auth.users u where u.id in (owner_u, manager_u, barber_u, customer_u, admin_u);
 
   -- ---------------------------------------------------------------- shops
-  insert into public.shops (id, slug, name, address, geo, chairs, open_hours, upi_id, rating) values
-    (style, 'style-point', 'Style Point Salon', 'Kakadeo, Kanpur', extensions.st_setsrid(extensions.st_makepoint(80.2990, 26.4790), 4326), 4, hours, 'stylepoint@upi', 4.5),
-    (looks, 'looks-unisex', 'Looks Unisex Salon', 'Kakadeo, Kanpur', extensions.st_setsrid(extensions.st_makepoint(80.2895, 26.4705), 4326), 3, hours, 'looks@upi', 4.2),
-    (royal, 'royal-hair', 'Royal Hair Studio', 'Swaroop Nagar, Kanpur', extensions.st_setsrid(extensions.st_makepoint(80.3070, 26.4850), 4326), 2, hours, 'royal@upi', 4.0);
+  insert into public.shops (id, slug, name, address, geo, chairs, open_hours, upi_id, rating, photos) values
+    (style, 'style-point', 'Style Point Salon', 'Kakadeo, Kanpur', extensions.st_setsrid(extensions.st_makepoint(80.2990, 26.4790), 4326), 4, hours, 'stylepoint@upi', 4.5, '{/shops/style-point.jpg,/shops/style-point-2.jpg}'),
+    (looks, 'looks-unisex', 'Looks Unisex Salon', 'Kakadeo, Kanpur', extensions.st_setsrid(extensions.st_makepoint(80.2895, 26.4705), 4326), 3, hours, 'looks@upi', 4.2, '{/shops/looks-unisex.jpg}'),
+    (royal, 'royal-hair', 'Royal Hair Studio', 'Swaroop Nagar, Kanpur', extensions.st_setsrid(extensions.st_makepoint(80.3070, 26.4850), 4326), 2, hours, 'royal@upi', 4.0, '{/shops/royal-hair.jpg}');
+  -- photos: Pexels stand-ins (apps/web/public/shops/CREDITS.md) until each salon uploads its own
 
   insert into public.stations (shop_id, type, count) values
     (style, 'wash', 1), (style, 'facial_room', 1), (looks, 'wash', 1);

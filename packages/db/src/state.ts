@@ -41,8 +41,10 @@ interface RawDayState {
     lat: number;
     lng: number;
     rating: number | null;
+    photos: string[]; // public paths or URLs, first = cover
     upi_id: string | null;
     keep_open: boolean;
+    day_closed: boolean;
   };
   stations: Record<string, number>;
   services: ShopState['services'];
@@ -52,9 +54,11 @@ interface RawDayState {
 }
 
 /** Shop details shown on screens, alongside the computable state. */
-export type ShopInfo = Omit<RawDayState['shop'], 'open_hours' | 'keep_open'> & {
+export type ShopInfo = Omit<RawDayState['shop'], 'open_hours' | 'keep_open' | 'day_closed'> & {
   openHours: OpenHours;
   keepOpen: boolean;
+  /** Today's day_ledger is closed (auto-close ran, §9.1). */
+  dayClosed: boolean;
 };
 
 const tn = (iso: Iso | null): Instant | null => (iso === null ? null : Date.parse(iso));
@@ -63,7 +67,7 @@ const times = (b: RawBooking) =>
 
 /** Map the RPC's JSON into core types. Pure, so it is unit-testable without a database. */
 export function toShopState(raw: RawDayState, now: Instant): { state: ShopState; info: ShopInfo } {
-  const { open_hours, keep_open, ...shop } = raw.shop;
+  const { open_hours, keep_open, day_closed, ...shop } = raw.shop;
   const state: ShopState = {
     shop: {
       id: shop.id,
@@ -78,7 +82,10 @@ export function toShopState(raw: RawDayState, now: Instant): { state: ShopState;
     bookings: raw.bookings.map((b) => ({ ...b, ...times(b) }) as Booking),
     holds: [], // Redis, Milestone 2 (decision T4)
   };
-  return { state, info: { ...shop, openHours: open_hours, keepOpen: keep_open } };
+  return {
+    state,
+    info: { ...shop, openHours: open_hours, keepOpen: keep_open, dayClosed: day_closed ?? false },
+  };
 }
 
 /** The shop-local day containing `now`, as UTC instants. */

@@ -605,8 +605,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      apply_changes: { Args: { p_changes: Json; p_events: Json; p_shop: string }; Returns: undefined };
       booking_barber: { Args: { p_booking_id: string }; Returns: string };
       booking_shop: { Args: { p_booking_id: string }; Returns: string };
+      close_day: { Args: { p_date: string; p_shop: string }; Returns: undefined };
       gen_booking_code: { Args: Record<PropertyKey, never>; Returns: string };
       has_role: {
         Args: { p_roles: Database['public']['Enums']['app_role'][]; p_shop_id: string };

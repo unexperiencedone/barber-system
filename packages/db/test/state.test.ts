@@ -19,6 +19,7 @@ const raw = {
     rating: 4.5,
     upi_id: null,
     keep_open: false,
+    day_closed: false,
   },
   stations: { wash: 1 },
   services: [],

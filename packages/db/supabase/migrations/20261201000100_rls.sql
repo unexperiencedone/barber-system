@@ -121,8 +121,8 @@ create policy duty_write on public.duty_periods for all to authenticated
 
 create policy bookings_read on public.bookings for select to authenticated
   using (customer_id = (select auth.uid()) or public.has_role(shop_id, '{owner,manager,barber}'));
-create policy bookings_customer_insert on public.bookings for insert to authenticated
-  with check (customer_id = (select auth.uid()) and source = 'app' and status = 'confirmed');
+-- Customers never write bookings directly (T18): the server runs core's `book` / `check_in` / `cancel` commands
+-- and writes them through apply_changes. A direct insert could pick any time; a direct update could change the price.
 create policy bookings_staff_insert on public.bookings for insert to authenticated
   with check (
     public.has_role(shop_id, '{owner,manager}')
@@ -130,21 +130,16 @@ create policy bookings_staff_insert on public.bookings for insert to authenticat
   );
 create policy bookings_update on public.bookings for update to authenticated
   using (
-    customer_id = (select auth.uid())
-    or public.has_role(shop_id, '{owner,manager}')
+    public.has_role(shop_id, '{owner,manager}')
     or (barber_id = public.my_barber_id(shop_id) and status in ('confirmed', 'arrived', 'in_service'))
   )
-  with check (
-    customer_id = (select auth.uid())
-    or public.has_role(shop_id, '{owner,manager}')
-    or barber_id = public.my_barber_id(shop_id)
-  );
+  with check (public.has_role(shop_id, '{owner,manager}') or barber_id = public.my_barber_id(shop_id));
 
 create policy booking_items_read on public.booking_items for select to authenticated
   using (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager,barber}'));
 create policy booking_items_write on public.booking_items for all to authenticated
-  using (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager}') or public.is_my_lane(booking_id))
-  with check (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager}') or public.is_my_lane(booking_id));
+  using (public.has_role(public.booking_shop(booking_id), '{owner,manager}') or public.is_my_lane(booking_id))
+  with check (public.has_role(public.booking_shop(booking_id), '{owner,manager}') or public.is_my_lane(booking_id));
 
 -- Money: owner and manager only. A barber may log Paid & Done on their own lane but never reads payments (M0-F).
 create policy payments_read on public.payments for select to authenticated
@@ -157,7 +152,7 @@ create policy payments_staff_delete on public.payments for delete to authenticat
 create policy events_read on public.booking_events for select to authenticated
   using (public.has_role(public.booking_shop(booking_id), '{owner,manager,barber}'));
 create policy events_insert on public.booking_events for insert to authenticated
-  with check (public.is_my_booking(booking_id) or public.has_role(public.booking_shop(booking_id), '{owner,manager,barber}'));
+  with check (public.has_role(public.booking_shop(booking_id), '{owner,manager,barber}'));
 
 create policy ledgers_read on public.day_ledgers for select to authenticated -- holds day totals (money)
   using (public.has_role(shop_id, '{owner,manager}'));
@@ -176,7 +171,8 @@ language sql stable security definer set search_path = '' as $$
   with s as (
     select * from public.shops where id = p_shop_id and (is_active or public.has_role(id, '{owner,manager,barber}'))
   ),
-  staff as (select public.has_role(p_shop_id, '{owner,manager,barber}') as yes),
+  -- staff, or the server / worker (secret key): they need customer ids and travel times for commands and pushes
+  staff as (select public.has_role(p_shop_id, '{owner,manager,barber}') or (select auth.role()) = 'service_role' as yes),
   ledger as (
     select d.* from public.day_ledgers d, s
     where d.shop_id = s.id and d.date = (p_from at time zone s.timezone)::date
@@ -186,8 +182,9 @@ language sql stable security definer set search_path = '' as $$
       'id', s.id, 'slug', s.slug, 'name', s.name, 'address', s.address, 'timezone', s.timezone,
       'chairs', coalesce((select chairs_usable from ledger), s.chairs), 'open_hours', s.open_hours,
       'lat', extensions.st_y(s.geo::extensions.geometry), 'lng', extensions.st_x(s.geo::extensions.geometry),
-      'rating', s.rating, 'upi_id', case when (select yes from staff) then s.upi_id end,
-      'keep_open', coalesce((select keep_open from ledger), false)
+      'rating', s.rating, 'photos', s.photos, 'upi_id', case when (select yes from staff) then s.upi_id end,
+      'keep_open', coalesce((select keep_open from ledger), false),
+      'day_closed', coalesce((select closed_at is not null from ledger), false)
     ),
     'stations', coalesce((select jsonb_object_agg(st.type, st.count) from public.stations st where st.shop_id = s.id), '{}'),
     'services', coalesce((
@@ -251,3 +248,123 @@ language sql stable set search_path = '' as $$
 $$;
 
 grant execute on function public.shops_near(double precision, double precision, double precision) to anon, authenticated;
+
+-- ------------------------------------------------------------------ command writes (T16, T18)
+
+/**
+ * Apply one core command result in ONE transaction: row changes (`Change[]` from core `execute`, snake_case, ISO
+ * times) plus its audit events. Called only by the server with the secret key, after it checked who is asking and
+ * core validated the command. Every write is scoped to `p_shop`.
+ * Updates are optimistic: a row is written only if its `before` values still match, otherwise SQLSTATE 40001
+ * (someone else changed it first; the caller reloads and retries). The no_barber_overlap constraint still raises
+ * 23P01 for a double booking. A bookings change with an `items` array replaces that booking's items.
+ */
+create function public.apply_changes(p_shop uuid, p_changes jsonb, p_events jsonb)
+returns void language plpgsql security invoker set search_path = '' as $$
+declare
+  ch jsonb;
+  t text;
+  r jsonb;
+  cols text;
+  sets text;
+  conds text;
+  scope text;
+  n int;
+begin
+  for ch in select value from jsonb_array_elements(p_changes) loop
+    t := ch ->> 'table';
+    if t not in ('bookings', 'payments', 'duty_periods') then
+      raise exception 'apply_changes: table % is not writable', t;
+    end if;
+    -- payments have no shop_id: they are scoped through their booking
+    scope := case when t = 'payments'
+      then format('(select shop_id from public.bookings where id = %s.booking_id) = %L', '%1$s', p_shop)
+      else format('%s.shop_id = %L', '%1$s', p_shop) end;
+
+    if ch ->> 'op' = 'insert' then
+      r := (ch -> 'row') - 'items';
+      if t <> 'payments' then r := r || jsonb_build_object('shop_id', p_shop); end if;
+      select string_agg(format('%I', k), ', ') into cols from jsonb_object_keys(r) k;
+      execute format('insert into public.%I (%s) select %s from jsonb_populate_record(null::public.%I, $1)',
+        t, cols, cols, t) using r;
+      execute format('select count(*) from public.%I x where x.id = $1 and ' || format(scope, 'x'), t)
+        into n using (r ->> 'id')::uuid;
+      if n = 0 then raise exception 'apply_changes: row outside shop %', p_shop; end if;
+    elsif ch ->> 'op' = 'update' then
+      r := (ch -> 'after') - 'items';
+      select string_agg(format('%I = a.%I', k, k), ', ') into sets from jsonb_object_keys(r) k;
+      -- core works in whole milliseconds; seeded / now() values carry microseconds
+      select coalesce(string_agg(case when a.atttypid = 'timestamptz'::regtype
+          then format('date_trunc(''milliseconds'', x.%I) is not distinct from b.%I', k, k)
+          else format('x.%I is not distinct from b.%I', k, k) end, ' and '), 'true')
+        into conds
+        from jsonb_object_keys((ch -> 'before') - 'items') k
+        join pg_catalog.pg_attribute a on a.attrelid = format('public.%I', t)::regclass and a.attname = k;
+      if sets is not null then
+        execute format(
+          'update public.%I x set %s from jsonb_populate_record(null::public.%I, $1) a, '
+          'jsonb_populate_record(null::public.%I, $2) b where x.id = $3 and %s and ' || format(scope, 'x'),
+          t, sets, t, t, conds) using r, ch -> 'before', (ch ->> 'id')::uuid;
+        get diagnostics n = row_count;
+        if n = 0 then
+          raise exception 'apply_changes: % % changed since it was read', t, ch ->> 'id' using errcode = '40001';
+        end if;
+      end if;
+    elsif ch ->> 'op' = 'delete' then
+      execute format('delete from public.%I x where x.id = $1 and ' || format(scope, 'x'), t)
+        using (ch -> 'row' ->> 'id')::uuid;
+    else
+      raise exception 'apply_changes: unknown op %', ch ->> 'op';
+    end if;
+
+    -- a booking's items: written with the booking (book, walk_in) or replaced (add_service, undo)
+    if t = 'bookings' and coalesce(ch -> 'row', ch -> 'after') ? 'items' then
+      r := coalesce(ch -> 'row', ch -> 'after');
+      delete from public.booking_items where booking_id = (r ->> 'id')::uuid or booking_id = (ch ->> 'id')::uuid;
+      if ch ->> 'op' <> 'delete' then
+        insert into public.booking_items (booking_id, service_id, price_paise, planned_min, added_mid_chair)
+        select coalesce((r ->> 'id')::uuid, (ch ->> 'id')::uuid), i.service_id, i.price_paise, i.planned_min, i.added_mid_chair
+        from jsonb_populate_recordset(null::public.booking_items, r -> 'items') i;
+      end if;
+    end if;
+  end loop;
+
+  insert into public.booking_events (id, booking_id, command, from_status, to_status, actor_id, source, at)
+  select e.id, e.booking_id, e.command, e.from_status, e.to_status, e.actor_id, e.source, e.at
+  from jsonb_populate_recordset(null::public.booking_events, coalesce(p_events, '[]')) e;
+end $$;
+
+revoke execute on function public.apply_changes(uuid, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.apply_changes(uuid, jsonb, jsonb) to service_role;
+
+-- ------------------------------------------------------------------ day auto-close (formulae §9.1, worker)
+
+/**
+ * Close one shop-local day once: stamp closed_at and snapshot the cashbook totals (S6). Idempotent: a closed day
+ * keeps its first closed_at. Called by the worker when core's planTick says the day can close.
+ */
+create function public.close_day(p_shop uuid, p_date date) returns void
+language sql security invoker set search_path = '' as $$
+  with s as (select timezone from public.shops where id = p_shop),
+  day as (
+    select b.* from public.bookings b, s
+    where b.shop_id = p_shop and (b.slot_start at time zone s.timezone)::date = p_date
+  ),
+  pay as (select p.* from public.payments p join day on day.id = p.booking_id)
+  insert into public.day_ledgers (shop_id, date, closed_at, totals)
+  values (p_shop, p_date, now(), jsonb_build_object(
+    'revenuePaise', (select coalesce(sum(amount_paise), 0) from pay),
+    'upiPaise', (select coalesce(sum(amount_paise), 0) from pay where method = 'upi'),
+    'cashPaise', (select coalesce(sum(amount_paise), 0) from pay where method = 'cash'),
+    'completed', (select count(*) from day where status = 'completed'),
+    'noShows', (select count(*) from day where status = 'no_show'),
+    'cancelled', (select count(*) from day where status = 'cancelled'),
+    'paymentMissing', (select count(*) from day where payment_missing)
+  ))
+  on conflict (shop_id, date) do update
+    set closed_at = coalesce(public.day_ledgers.closed_at, excluded.closed_at),
+        totals = case when public.day_ledgers.closed_at is null then excluded.totals else public.day_ledgers.totals end;
+$$;
+
+revoke execute on function public.close_day(uuid, date) from public, anon, authenticated;
+grant execute on function public.close_day(uuid, date) to service_role;
