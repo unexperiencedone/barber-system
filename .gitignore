@@ -15,3 +15,6 @@ packages/db/supabase/.temp/
 
 # browser checks (screenshots, logs)
 .playwright-mcp/
+
+# shareable packs (built locally, not source)
+handoff/
