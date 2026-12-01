@@ -1,6 +1,6 @@
 'use client';
 
-import { haversineKm, type LatLng } from '@barber/core';
+import { haversineKm, type LatLng, type RouteLine } from '@barber/core';
 import { cn } from '@barber/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -39,6 +39,18 @@ const chipText = (p: MapPin, selected: boolean) =>
       : p.time;
 /** A Google-only salon unpicked: just a dot, so 20 of them don't bury the map (name on tap or close zoom). */
 const DOT = 'block size-3 rounded-pill bg-text-muted ring-2 ring-surface shadow-card';
+/** Reads a design token at runtime (map layers take colours, not classes). */
+export const token = (name: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+/** Road colour = live traffic (shared with the booking map). */
+export const SPEED_TOKEN = {
+  normal: '--color-primary',
+  slow: '--color-map-slow',
+  jam: '--color-map-jam',
+} as const;
+
+/** The map's bottom edge fading into the page (soft hand-off to the card below). */
+const FADE = 'pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-bg';
 const asDot = (p: MapPin, selected: boolean) => p.tone === 'google' && !selected;
 const pinLabel = (p: MapPin) => (p.tone === 'google' ? `${p.name}, ${p.time}` : copy.map.pin(p.name, p.time));
 
@@ -55,6 +67,7 @@ export function NearbyMap({
   size = 'card',
   selectedId,
   onPick,
+  route = null,
 }: {
   origin: LatLng;
   pins: MapPin[];
@@ -62,8 +75,10 @@ export function NearbyMap({
   size?: 'card' | 'tall';
   selectedId?: string;
   onPick?: (id: string) => void;
+  /** Road route to the picked salon, drawn traffic-coloured (Maps tab). */
+  route?: RouteLine | null;
 }) {
-  const { ref, ready } = useGoogleMap(origin, pins, selectedId, onPick);
+  const { ref, ready } = useGoogleMap(origin, pins, selectedId, onPick, route);
   const tall = size === 'tall';
   return (
     <figure
@@ -80,6 +95,7 @@ export function NearbyMap({
           onPick={onPick}
         />
         <div ref={ref} className={cn('group/map absolute inset-0', ready ? 'opacity-100' : 'opacity-0')} />
+        {!ready && <div aria-hidden className={cn(FADE, 'z-30')} />}
       </div>
       {!tall && (
         <figcaption className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-text-muted">
@@ -225,13 +241,21 @@ type GMap = {
   addListener(event: string, fn: () => void): GListener;
 };
 type GMarker = { map: GMap | null };
+type GLine = { setMap(m: GMap | null): void };
 type GMaps = {
-  importLibrary(name: 'maps'): Promise<{ Map: new (el: HTMLElement, opts: object) => GMap }>;
+  importLibrary(
+    name: 'maps',
+  ): Promise<{ Map: new (el: HTMLElement, opts: object) => GMap; Polyline: new (opts: object) => GLine }>;
   importLibrary(name: 'marker'): Promise<{ AdvancedMarkerElement: new (opts: object) => GMarker }>;
   LatLngBounds: new () => GBounds;
 };
 type GoogleWindow = Window & { google?: { maps: GMaps }; __salonchaloMaps?: () => void };
-type Live = { map: GMap; maps: GMaps; Marker: new (opts: object) => GMarker };
+type Live = {
+  map: GMap;
+  maps: GMaps;
+  Marker: new (opts: object) => GMarker;
+  Line: new (opts: object) => GLine;
+};
 
 const FIT_NEAREST = 6; // the view opens on you + the 6 nearest salons, so streets and pins have room
 const MAX_FIT_ZOOM = 17; // ...but never closer than street level
@@ -254,6 +278,56 @@ export function loadMaps(key: string): Promise<GMaps> {
     document.head.append(s);
   });
   return loading;
+}
+
+/**
+ * Same fade on the Google map, placed INSIDE its container at z 1: above the tiles and pins (z 0), below Google's
+ * logo and data credit (z 1000000+), which their terms say must stay fully visible.
+ */
+function addFade(el: HTMLElement) {
+  const gm = el.querySelector('.gm-style');
+  if (!gm || gm.querySelector('[data-fade]')) return;
+  const fade = document.createElement('div');
+  fade.dataset.fade = '';
+  fade.className = cn(FADE, 'z-[1]');
+  gm.append(fade);
+}
+
+/** The road to the picked salon: white casing, then each stretch coloured by traffic; framed with you. */
+function drawRoute({ map, maps, Line }: Live, origin: LatLng, route: RouteLine): GLine[] {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const casing = token(dark ? '--color-board' : '--color-surface');
+  const spans = route.traffic.length
+    ? route.traffic
+    : [{ from: 0, to: route.path.length - 1, speed: 'normal' as const }];
+  const lines = [
+    new Line({ map, path: route.path, strokeColor: casing, strokeOpacity: 1, strokeWeight: 9, zIndex: 1 }),
+    ...spans.map(
+      (t) =>
+        new Line({
+          map,
+          path: route.path.slice(t.from, t.to + 1),
+          strokeColor: token(SPEED_TOKEN[t.speed]),
+          strokeOpacity: 1,
+          strokeWeight: 5,
+          zIndex: 2,
+        }),
+    ),
+  ];
+  const bounds = new maps.LatLngBounds();
+  bounds.extend(origin);
+  for (const p of route.path) bounds.extend(p);
+  map.fitBounds(bounds, 64);
+  const once = map.addListener('idle', () => {
+    once.remove();
+    if ((map.getZoom() ?? 0) > MAX_FIT_ZOOM) map.setZoom(MAX_FIT_ZOOM);
+  });
+  return lines;
+}
+
+/** Takes a line off the map. */
+function hide(l: GLine) {
+  l.setMap(null);
 }
 
 /** Takes a marker off the map (Google's API: set its map to null). */
@@ -299,12 +373,19 @@ function fit({ map, maps }: Live, origin: LatLng, pins: MapPin[]) {
   });
 }
 
-function useGoogleMap(origin: LatLng, pins: MapPin[], selectedId?: string, onPick?: (id: string) => void) {
+function useGoogleMap(
+  origin: LatLng,
+  pins: MapPin[],
+  selectedId: string | undefined,
+  onPick: ((id: string) => void) | undefined,
+  route: RouteLine | null,
+) {
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [version, setVersion] = useState(0); // bumps when a (new) map is ready
   const live = useRef<Live | null>(null);
   const markers = useRef<GMarker[]>([]);
+  const routeLines = useRef<GLine[]>([]);
   const fitted = useRef('');
   const pick = useRef(onPick);
   useEffect(() => {
@@ -319,7 +400,7 @@ function useGoogleMap(origin: LatLng, pins: MapPin[], selectedId?: string, onPic
     const el = ref.current;
     (async () => {
       const maps = await loadMaps(KEY);
-      const [{ Map }, { AdvancedMarkerElement }] = await Promise.all([
+      const [{ Map, Polyline }, { AdvancedMarkerElement }] = await Promise.all([
         maps.importLibrary('maps'),
         maps.importLibrary('marker'),
       ]);
@@ -340,10 +421,15 @@ function useGoogleMap(origin: LatLng, pins: MapPin[], selectedId?: string, onPic
       const labels = () => (el.dataset.labels = (map.getZoom() ?? 0) >= LABEL_ZOOM ? 'on' : 'off');
       map.addListener('zoom_changed', labels);
       labels();
+      const shown = map.addListener('idle', () => {
+        shown.remove();
+        addFade(el);
+      });
       const you = document.createElement('span');
       you.className = 'block size-3.5 rounded-pill bg-primary ring-4 ring-surface';
       new AdvancedMarkerElement({ map, position: origin, content: you, title: copy.map.you, zIndex: 4 });
-      live.current = { map, maps, Marker: AdvancedMarkerElement };
+      live.current = { map, maps, Marker: AdvancedMarkerElement, Line: Polyline };
+      routeLines.current = [];
       markers.current = [];
       fitted.current = '';
       setVersion((v) => v + 1);
@@ -380,6 +466,16 @@ function useGoogleMap(origin: LatLng, pins: MapPin[], selectedId?: string, onPic
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `pinKey` captures pins by value
   }, [version, pinKey, selectedId, router]);
+
+  // 3. the road to the picked salon (when the page passes one)
+  const routeKey = route ? JSON.stringify([route.path[0], route.path.at(-1), route.path.length]) : '';
+  useEffect(() => {
+    const g = live.current;
+    if (!g) return;
+    routeLines.current.forEach(hide);
+    routeLines.current = route ? drawRoute(g, origin, route) : [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `routeKey` captures the route by value
+  }, [version, routeKey]);
 
   return { ref, ready: version > 0 };
 }

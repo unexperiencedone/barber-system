@@ -1,13 +1,16 @@
 'use client';
 
 import { cn } from '@barber/ui';
-import { ArrowRight, Clock, CornerUpRight, ExternalLink, MapPinOff, Star } from 'lucide-react';
+import { ArrowRight, Bike, Clock, CornerUpRight, MapPinOff, Star } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import type { RouteLine } from '@barber/core';
+import { useEffect, useState } from 'react';
+import { routeToSalon } from '@/app/(customer)/map/actions';
 import { directionsUrl } from '@/components/kit';
 import { NearbyMap, type MapPin, type PinTone } from '@/components/nearby-map';
 import { ShopPhoto } from '@/components/shop-photo';
 import { copy } from '@/lib/copy';
+import { km } from '@/lib/format';
 
 export type MapShop = MapPin & {
   distance: string; // "600 m"
@@ -39,19 +42,39 @@ export function MapExplorer({
   origin,
   shops,
   label,
+  initial,
 }: {
   origin: { lat: number; lng: number };
   shops: MapShop[];
   label: string;
+  /** Salon to open on (e.g. tapped on Home); otherwise our best bookable one. */
+  initial?: string;
 }) {
   // our bookable shops first; a Google-only salon is picked only when we have none nearby
   const [picked, setPicked] = useState(
-    shops.find((s) => s.tone !== 'none' && s.tone !== 'google')?.id ??
+    shops.find((s) => s.id === initial)?.id ??
+      shops.find((s) => s.tone !== 'none' && s.tone !== 'google')?.id ??
       shops.find((s) => s.tone !== 'google')?.id ??
       shops[0]?.id,
   );
   const fromGoogle = shops.some((s) => s.tone === 'google');
   const shop = shops.find((s) => s.id === picked);
+  // your road to the picked salon, drawn on the map (kept per salon id, so a late answer never shows on another)
+  const [road, setRoad] = useState<{ id: string; line: RouteLine } | null>(null);
+  const target = shop ? { id: shop.id, lat: shop.at.lat, lng: shop.at.lng } : null;
+  const targetKey = target ? `${target.id}@${target.lat},${target.lng}` : '';
+  const line = road && road.id === picked ? road.line : null;
+  useEffect(() => {
+    if (!target) return;
+    let live = true;
+    routeToSalon(target.id, { lat: target.lat, lng: target.lng })
+      .then((line) => live && line && setRoad({ id: target.id, line }))
+      .catch(() => {}); // no route: the pins still show
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `targetKey` is the target by value
+  }, [targetKey]);
   return (
     <>
       <NearbyMap
@@ -61,9 +84,10 @@ export function MapExplorer({
         size="tall"
         selectedId={picked}
         onPick={setPicked}
+        route={line}
       />
       {shop?.tone === 'google' ? (
-        <GoogleCard shop={shop} />
+        <GoogleCard shop={shop} route={line} />
       ) : shop ? (
         <article
           aria-live="polite"
@@ -169,8 +193,8 @@ export function MapExplorer({
   );
 }
 
-/** A salon only Google knows: what it is, how far, and a way there. No times, no Book (nothing live to show). */
-function GoogleCard({ shop }: { shop: MapShop }) {
+/** A salon only Google knows: what it is, and your road there drawn on our map. No times, no Book (nothing live). */
+function GoogleCard({ shop, route }: { shop: MapShop; route: RouteLine | null }) {
   return (
     <article
       aria-live="polite"
@@ -200,16 +224,17 @@ function GoogleCard({ shop }: { shop: MapShop }) {
         </span>
         <span className="block text-sm text-text-muted">{copy.map.notOnAppHint}</span>
       </p>
-      {shop.external && (
-        <a
-          href={shop.external}
-          target="_blank"
-          rel="noreferrer"
-          className="flex min-h-tap items-center justify-center gap-1.5 rounded-md bg-surface-high font-bold"
-        >
-          {copy.map.openInGoogle} <ExternalLink aria-hidden className="size-4" />
-        </a>
-      )}
+      <p aria-live="polite" className="flex items-center gap-2 rounded-md bg-surface-low px-3 py-2.5 text-sm">
+        <Bike aria-hidden className="size-4 shrink-0 text-primary" />
+        {route ? (
+          <span>
+            <b className="tabular-nums">{copy.map.routeLine(route.minutes, km(route.distanceKm))}</b>
+            <span className="text-text-muted"> · {copy.map.routeHint}</span>
+          </span>
+        ) : (
+          <span className="text-text-muted">{copy.map.routeLoading}</span>
+        )}
+      </p>
     </article>
   );
 }

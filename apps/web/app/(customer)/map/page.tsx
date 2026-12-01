@@ -17,9 +17,9 @@ export const metadata = { title: 'Map' };
 export default async function MapPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tile?: string }>;
+  searchParams: Promise<{ q?: string; tile?: string; pick?: string }>;
 }) {
-  const { q, tile: asked } = await searchParams;
+  const { q, tile: asked, pick } = await searchParams;
   const tile = isTile(asked) ? asked : DEFAULT_TILE;
   const label = SERVICE_TILES.find((t) => t.key === tile)!.label;
   const origin = await getOrigin();
@@ -68,7 +68,12 @@ export default async function MapPage({
       <div className="bar-blur sticky top-0 z-20 px-4 py-2">
         <ServiceTiles selected={tile} base="/map" />
       </div>
-      <MapExplorer origin={origin} shops={[...shops, ...others]} label={copy.map.title(label)} />
+      <MapExplorer
+        origin={origin}
+        shops={[...shops, ...others]}
+        label={copy.map.title(label)}
+        {...(pick ? { initial: pick } : {})}
+      />
     </main>
   );
 }

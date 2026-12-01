@@ -8,7 +8,7 @@
  */
 import type { LatLng, RouteTone, TrafficSpan } from '@barber/core';
 import { useEffect, useRef, useState } from 'react';
-import { KEY, MAP_ID, loadMaps } from '@/components/nearby-map';
+import { KEY, MAP_ID, SPEED_TOKEN, loadMaps, token } from '@/components/nearby-map';
 
 type Pad = { top: number; bottom: number; left: number; right: number };
 type GLine = { set(key: string, value: unknown): void };
@@ -21,10 +21,7 @@ type GLib = {
   LatLngBounds: new () => { extend(p: LatLng): void };
 };
 
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-/** Road colour = live traffic; glow colour = the customer's situation (core routeTone). */
-const SPEED_TOKEN = { normal: '--color-primary', slow: '--color-map-slow', jam: '--color-map-jam' } as const;
+/** Glow colour = the customer's situation (core routeTone); road colour = traffic (SPEED_TOKEN). */
 const GLOW_TOKEN = {
   ok: '--color-live',
   soon: '--color-map-slow',

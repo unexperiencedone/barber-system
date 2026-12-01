@@ -1,5 +1,5 @@
 import { channels } from '@barber/core';
-import { ArrowRight, Bike, Search, Star } from 'lucide-react';
+import { ArrowRight, Bike, CornerUpRight, Scissors, Search, Star } from 'lucide-react';
 import Link from 'next/link';
 import { AddService } from '@/components/add-service';
 import { BookingStrip, DelayChoice, OnMyWay } from '@/components/booking-extras';
@@ -10,11 +10,12 @@ import { ShopPhoto } from '@/components/shop-photo';
 import { Wallet, type WalletCard } from '@/components/wallet';
 import { copy } from '@/lib/copy';
 import { origin as getOrigin } from '@/lib/origin';
-import { isTile, liveBooking, nearby, onWaySent, previousBookings, tileFor } from '@/lib/data';
+import { isTile, liveBooking, nearby, onWaySent, otherSalons, previousBookings, tileFor } from '@/lib/data';
 import { clock, km, rupees } from '@/lib/format';
 import { serverNow } from '@/lib/now';
 import { supabaseServer } from '@/lib/supabase/server';
 
+const OTHERS_SHOWN = 8; // the rest are one tap away on the Maps tab
 const dayFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 
 /**
@@ -23,6 +24,7 @@ const dayFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short'
  *   booked     → location | account · search · booking card (tap = full-screen map) · Add service / I'm on my way /
  *                delay question, each OUTSIDE the card · Previous bookings · Fastest + nearest
  * Fastest + nearest = core rankNearby: the earliest chair the person can actually reach (travel with traffic).
+ * Then "Other salons nearby": salons Google lists that aren't on SalonChalo, nearest first (directions only).
  * Before booking, times are clock times ("Leave 3:44 → arrive 3:50"), refreshed live; countdowns only after booking.
  */
 export default async function Home({ searchParams }: { searchParams: Promise<{ tile?: string }> }) {
@@ -32,7 +34,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   const origin = await getOrigin();
   const [previous, live] = await Promise.all([previousBookings(db), liveBooking(db, now)]);
   const tile = isTile(asked) ? asked : tileFor(previous[0]?.services); // default = last service
-  const ranked = await nearby(db, origin, tile, now);
+  const [ranked, others] = await Promise.all([nearby(db, origin, tile, now), otherSalons(db, origin)]);
   const sent = live ? await onWaySent(live.view.booking.id) : false;
 
   const fastest: WalletCard[] = ranked.map((r, i) => ({
@@ -190,6 +192,49 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
           </p>
         )}
       </section>
+
+      {others.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-end justify-between gap-2 px-1">
+            <Label>{copy.home.others}</Label>
+            <span className="text-xs text-text-muted">{copy.home.othersHint}</span>
+          </div>
+          <ul className="divide-y divide-surface-high overflow-hidden rounded-card bg-surface shadow-card">
+            {others.slice(0, OTHERS_SHOWN).map((g) => (
+              <li key={g.placeId}>
+                <Link
+                  href={`/map?tile=${tile}&pick=g:${encodeURIComponent(g.placeId)}`}
+                  className="flex min-h-tap items-center gap-3 px-4 py-3 active:bg-surface-low"
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-pill bg-surface-high">
+                    <Scissors aria-hidden className="size-4 text-text-muted" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{g.name}</span>
+                    {g.address && <span className="block truncate text-xs text-text-muted">{g.address}</span>}
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    <span className="block font-label text-sm font-bold">{km(g.distanceKm)}</span>
+                    <span className="block text-[11px] text-text-muted">{copy.minAway(g.travelMin)}</span>
+                  </span>
+                  <CornerUpRight aria-hidden className="size-4 shrink-0 text-text-muted" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="flex items-center justify-between gap-2 px-1 text-[11px] text-text-muted">
+            <span>{copy.home.fromGoogle}</span>
+            {others.length > OTHERS_SHOWN && (
+              <Link
+                href={`/map?tile=${tile}`}
+                className="flex min-h-tap items-center gap-1 text-xs font-bold text-primary"
+              >
+                {copy.home.seeAll(others.length)} <ArrowRight aria-hidden className="size-3.5" />
+              </Link>
+            )}
+          </p>
+        </section>
+      )}
     </main>
   );
 }

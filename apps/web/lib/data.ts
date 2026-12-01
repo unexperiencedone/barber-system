@@ -11,7 +11,6 @@ import {
   earliestSlot,
   fetchNearbySalons,
   fetchRoute,
-  haversineKm,
   withoutPartners,
   findSlots,
   nextFree,
@@ -60,7 +59,7 @@ export async function nearby(db: Db, origin: LatLng, tile: TileKey, now: number)
     return [
       {
         shopId: s.id,
-        distanceKm: s.distance_km,
+        distanceKm: times.get(s.id)!.distanceKm, // by road (Routes), straight line only if Routes fails
         travelMin: times.get(s.id)!.minutes,
         rating: s.rating,
         earliestStart: (from: number) => earliestSlot(day.state, ids, now, from)?.start ?? null,
@@ -167,6 +166,10 @@ export const tileFor = (services: string[] | undefined): TileKey =>
 /** Maps tab (C1b): nearby shops with their pin state (§3.4) for one service tile, plus photo and price. */
 export async function mapPins(db: Db, origin: LatLng, now: number, tile: TileKey = DEFAULT_TILE) {
   const shops = await shopsNear(db, origin, defaultParams.nearbyRadiusKm);
+  const road = await travel.estimate(
+    origin,
+    shops.map((s) => ({ id: s.id, at: { lat: s.lat, lng: s.lng } })),
+  );
   return Promise.all(
     shops.map(async (s) => {
       const day = await loadShopState(db, s.id, now);
@@ -174,6 +177,7 @@ export async function mapPins(db: Db, origin: LatLng, now: number, tile: TileKey
       const next = day && ids ? nextFree(day.state, ids, now) : null;
       return {
         ...s,
+        distance_km: road.get(s.id)!.distanceKm, // by road, not as the crow flies
         next,
         pin: pinState(next, now),
         timezone: day?.info.timezone ?? 'Asia/Kolkata',
@@ -282,5 +286,25 @@ export async function onWaySent(bookingId: string) {
  */
 export async function googleSalons(origin: LatLng, partners: LatLng[]) {
   const found = await fetchNearbySalons({ apiKey: process.env.GOOGLE_ROUTES_API_KEY, fetch }, origin);
-  return withoutPartners(found, partners).map((g) => ({ ...g, distanceKm: haversineKm(origin, g.at) }));
+  const list = withoutPartners(found, partners);
+  // distance and time by road from where you are (same Routes matrix + 10-min cache as our salons), nearest first
+  const road = await travel.estimate(
+    origin,
+    list.map((g) => ({ id: `g:${g.placeId}`, at: g.at })),
+  );
+  return list
+    .map((g) => {
+      const r = road.get(`g:${g.placeId}`)!;
+      return { ...g, distanceKm: r.distanceKm, travelMin: r.minutes };
+    })
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+}
+
+/** Home: salons Google lists near you that aren't on SalonChalo, nearest by road first (no chair times). */
+export async function otherSalons(db: Db, origin: LatLng) {
+  const ours = await shopsNear(db, origin, defaultParams.nearbyRadiusKm);
+  return googleSalons(
+    origin,
+    ours.map((s) => ({ lat: s.lat, lng: s.lng })),
+  );
 }
