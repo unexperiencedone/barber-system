@@ -1,6 +1,6 @@
 /**
- * One worker tick (architecture §4). Milestone 0 only decides WHICH shops to process and logs them;
- * Milestone 3 runs, per shop: watchdog, alerts, late moves / no-shows and auto-close (all from @barber/core).
+ * Which shops a tick processes (T15). The per-shop work is in process.ts: watchdog, reassign, late moves /
+ * no-shows, alerts and auto-close, all planned by core's planTick.
  */
 import { openIntervals, type Instant, type OpenHours } from '@barber/core';
 
