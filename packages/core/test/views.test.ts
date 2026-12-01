@@ -37,6 +37,24 @@ describe('trackerView (A2)', () => {
     expect(trackerView(s, 'nope', at('16:00'))).toBeNull();
   });
 
+  it('queue: who is in the chair and how many wait before you, without naming them', () => {
+    const s = shopState({
+      barbers: ['raju', 'vikash'],
+      bookings: [
+        inChairSince({ barberId: 'raju', start: '15:40', end: '16:30' }),
+        booking({ id: 'a', barberId: 'vikash', start: '16:10', min: 20 }),
+        { ...booking({ id: 'b', barberId: 'raju', start: '16:30', min: 20 }), status: 'arrived' as const },
+        booking({ id: 'me', barberId: 'vikash', start: '16:40', min: 20 }),
+        booking({ id: 'later', barberId: 'raju', start: '17:30', min: 20 }),
+        {
+          ...booking({ id: 'gone', barberId: 'raju', start: '16:00', min: 20 }),
+          status: 'cancelled' as const,
+        },
+      ],
+    });
+    expect(trackerView(s, 'me', at('16:00'))!.queue).toEqual({ inChair: 1, ahead: 2 });
+  });
+
   it('a booking already in the chair has no prediction and no shift', () => {
     const b = inChairSince({ barberId: 'raju', start: '15:40', end: '16:30' });
     expect(trackerView(shopState({ bookings: [b] }), b.id, at('16:00'))).toMatchObject({

@@ -53,7 +53,7 @@ export function straightLineTravel(p: Params = defaultParams): TravelTimeProvide
   };
 }
 
-type Fetch = (
+export type Fetch = (
   url: string,
   init: { method: string; headers: Record<string, string>; body: string },
 ) => Promise<{ ok: boolean; json(): Promise<unknown> }>;

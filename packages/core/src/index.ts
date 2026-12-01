@@ -22,3 +22,7 @@ export * from './travel';
 export * from './holds';
 export * from './views';
 export * from './access';
+export * from './authorize';
+export * from './tick';
+export * from './route';
+export * from './places';

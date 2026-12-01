@@ -125,3 +125,15 @@ describe('holds (§8)', () => {
     expect(await store.active('s', 0)).toEqual([]);
   });
 });
+
+describe('memory hold store lock', () => {
+  it('one holder at a time; release frees it', async () => {
+    const store = createMemoryHoldStore();
+    const release = await store.lock('shop:a', 5000);
+    expect(release).not.toBeNull();
+    expect(await store.lock('shop:a', 5000)).toBeNull();
+    expect(await store.lock('shop:b', 5000)).not.toBeNull();
+    await release!();
+    expect(await store.lock('shop:a', 5000)).not.toBeNull();
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { withParams } from '../src/config';
-import { assignBarber, earliestSlot, findSlots, nextFree, pinState } from '../src/slots';
+import { assignBarber, earliestSlot, findSlots, holdBarber, nextFree, pinState } from '../src/slots';
 import { minutes } from '../src/time';
 import { at, booking, breakFor, hhmm, inChairSince, onDuty, shopState } from './fixtures';
 
@@ -160,5 +160,16 @@ describe('map pin (§3.4)', () => {
     expect(pinState(null, now)).toBe('none');
     expect(nextFree(shopState(), ['haircut'], at('16:00'))).toBe(at('16:10'));
     expect(nextFree(shopState(), ['haircut'], at('21:00'))).toBeNull();
+  });
+});
+
+describe('holdBarber (§8)', () => {
+  it('picks the any-barber choice for a feasible start, null otherwise', () => {
+    const s = shopState({
+      barbers: ['raju', 'vikash'],
+      bookings: [booking({ barberId: 'raju', start: '16:20', min: 25 })],
+    });
+    expect(holdBarber(s, ['haircut'], at('16:20'), 'cust', at('16:00'))).toBe('vikash');
+    expect(holdBarber(s, ['haircut'], at('16:25'), 'cust', at('16:00'))).toBeNull();
   });
 });

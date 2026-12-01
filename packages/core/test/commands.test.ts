@@ -423,3 +423,152 @@ it('bookingCode is stable, 4 chars, unambiguous alphabet', () => {
   expect(bookingCode('x')).toMatch(/^[2346789BCDFGHJKMNPQRTVWXY]{4}$/);
   expect(minutes(1)).toBe(60_000);
 });
+
+describe('book (app booking, architecture §5.1)', () => {
+  const cust = (now = '16:00') => ({ ...ctx(now), actorId: 'cust' });
+  const book = (s: ShopState, start: string, extra: Partial<Command & { type: 'book' }> = {}) =>
+    execute(
+      s,
+      {
+        type: 'book',
+        serviceIds: ['haircut'],
+        slotStart: at(start),
+        customerId: 'cust',
+        customerName: 'Asha',
+        travelMin: 8,
+        ...extra,
+      } as Command,
+      cust(),
+    );
+
+  it('confirms a feasible start for the customer, any barber, with prices snapshotted', () => {
+    const s = shopState({ barbers: ['raju', 'vikash'] });
+    const r = ok(book(s, '16:20'));
+    const row = (r.changes[0] as { row: ReturnType<typeof booking> }).row;
+    expect(row).toMatchObject({
+      status: 'confirmed',
+      source: 'app',
+      anyBarber: true,
+      customerId: 'cust',
+      customerName: 'Asha',
+      travelMin: 8,
+      totalPaise: 15000,
+      arrivedAt: null,
+    });
+    expect([hhmm(row.slotStart), hhmm(row.plannedEnd), hhmm(row.expectedEnd)]).toEqual([
+      '16:20',
+      '16:45',
+      '16:45',
+    ]);
+    expect(r.events[0]).toMatchObject({ command: 'book', fromStatus: null, toStatus: 'confirmed' });
+  });
+
+  it('rejects a start that is no longer free, off the grid, or inside the lead time', () => {
+    const s = shopState({
+      barbers: ['raju'],
+      bookings: [booking({ barberId: 'raju', start: '16:20', min: 25 })],
+    });
+    expect(book(s, '16:20')).toEqual({ ok: false, error: 'no_capacity' });
+    expect(book(s, '16:55')).toEqual({ ok: false, error: 'no_capacity' }); // not on the 10-min grid
+    expect(book(s, '16:00')).toEqual({ ok: false, error: 'no_capacity' }); // lead time
+  });
+
+  it('only the customer books for themself, and only real services', () => {
+    const s = shopState();
+    expect(
+      execute(
+        s,
+        {
+          type: 'book',
+          serviceIds: ['haircut'],
+          slotStart: at('16:20'),
+          customerId: 'cust',
+          customerName: '',
+          travelMin: null,
+        },
+        ctx('16:00'),
+      ),
+    ).toEqual({ ok: false, error: 'not_allowed' });
+    expect(book(s, '16:20', { serviceIds: ['nope'] })).toEqual({ ok: false, error: 'not_found' });
+    expect(book(s, '16:20', { serviceIds: [] })).toEqual({ ok: false, error: 'not_found' });
+  });
+
+  it("another customer's hold blocks that barber; the holder keeps the held barber", () => {
+    const base = shopState({ barbers: ['raju', 'vikash'] });
+    const hold = { shopId: base.shop.id, barberId: 'vikash', slotStart: at('16:20'), expiresAt: at('16:02') };
+    const mine = ok(book({ ...base, holds: [{ ...hold, customerId: 'cust' }] }, '16:20'));
+    expect((mine.changes[0] as { row: ReturnType<typeof booking> }).row.barberId).toBe('vikash');
+    const theirs = ok(book({ ...base, holds: [{ ...hold, customerId: 'other' }] }, '16:20'));
+    expect((theirs.changes[0] as { row: ReturnType<typeof booking> }).row.barberId).toBe('raju');
+    const onlyOne = shopState({ barbers: ['vikash'] });
+    expect(book({ ...onlyOne, holds: [{ ...hold, customerId: 'other' }] }, '16:20')).toEqual({
+      ok: false,
+      error: 'no_capacity',
+    });
+  });
+});
+
+describe('add_service fit mode (customer, before the start)', () => {
+  const fit = (bookingId: string, serviceId: string) =>
+    ({ type: 'add_service', bookingId, serviceId, fit: true }) as const;
+
+  it('fits: the sold time grows too (Haircut 25 → Haircut + Beard 35), same start and barber', () => {
+    const b = booking({ barberId: 'raju', start: '16:20', min: 25 });
+    const s = shopState({ barbers: ['raju'], bookings: [b] });
+    const r = get(after(s, run(s, fit(b.id, 'beard'))), b.id);
+    expect([hhmm(r.slotStart), hhmm(r.plannedEnd), hhmm(r.expectedEnd), r.barberId]).toEqual([
+      '16:20',
+      '16:55',
+      '16:55',
+      'raju',
+    ]);
+    expect(r.totalPaise).toBe(15000 + 8000);
+  });
+
+  it('refuses instead of pushing the next customer back', () => {
+    const b = booking({ barberId: 'raju', start: '16:20', min: 25 });
+    const next = booking({ barberId: 'raju', start: '16:45', min: 25 });
+    const s = shopState({ barbers: ['raju'], bookings: [b, next] });
+    expect(run(s, fit(b.id, 'beard'))).toEqual({ ok: false, error: 'no_capacity' });
+  });
+
+  it('only before the start, only while confirmed, and not the same service twice', () => {
+    const b = booking({ barberId: 'raju', start: '16:20', min: 25 });
+    const s = shopState({ barbers: ['raju'], bookings: [b] });
+    expect(run(s, fit(b.id, 'beard'), '16:20')).toEqual({ ok: false, error: 'not_allowed' });
+    expect(run(s, fit(b.id, 'haircut'))).toEqual({ ok: false, error: 'not_allowed' });
+    const arrived = shopState({ barbers: ['raju'], bookings: [{ ...b, status: 'arrived' }] });
+    expect(run(arrived, fit(b.id, 'beard'))).toEqual({ ok: false, error: 'not_allowed' });
+  });
+});
+
+describe('on_my_way (customer running late, informational)', () => {
+  it('records an event, changes nothing; refused once checked in or seated', () => {
+    const b = booking({ barberId: 'raju', start: '16:20', min: 25 });
+    const s = shopState({ barbers: ['raju'], bookings: [b] });
+    const r = ok(run(s, { type: 'on_my_way', bookingId: b.id }, '16:25'));
+    expect(r.changes).toEqual([]);
+    expect(r.events).toMatchObject([
+      { command: 'on_my_way', fromStatus: 'confirmed', toStatus: 'confirmed' },
+    ]);
+    const asked = shopState({ barbers: ['raju'], bookings: [{ ...b, checkinRequestedAt: at('16:24') }] });
+    expect(run(asked, { type: 'on_my_way', bookingId: b.id })).toEqual({
+      ok: false,
+      error: 'bad_transition',
+    });
+  });
+});
+
+describe('addableServices', () => {
+  it('lists only services that fit before the next customer; nothing once started', async () => {
+    const { addableServices } = await import('../src/commands');
+    const b = booking({ barberId: 'raju', start: '16:20', min: 25 });
+    const roomy = shopState({ barbers: ['raju'], bookings: [b] });
+    expect(addableServices(roomy, b.id, at('16:00')).map((s) => s.id)).toContain('beard');
+    const next = booking({ barberId: 'raju', start: '16:45', min: 25 });
+    const tight = shopState({ barbers: ['raju'], bookings: [b, next] });
+    expect(addableServices(tight, b.id, at('16:00'))).toEqual([]);
+    expect(addableServices(roomy, b.id, at('16:20'))).toEqual([]);
+    expect(addableServices(roomy, 'nope', at('16:00'))).toEqual([]);
+  });
+});

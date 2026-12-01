@@ -108,6 +108,22 @@ export function assignBarber(state: ShopState, slot: Slot, now: Instant, p: Para
   return [...slot.barberIds].sort((a, b) => idleMin(b) - idleMin(a) || loadMin(a) - loadMin(b))[0]!;
 }
 
+/**
+ * The barber a 2-minute hold reserves for (§8): the "any barber" pick for this start, or null if the start
+ * is no longer feasible for this customer. Confirm re-checks with the hold in place.
+ */
+export function holdBarber(
+  state: ShopState,
+  serviceIds: string[],
+  start: Instant,
+  customerId: string,
+  now: Instant,
+  p: Params = defaultParams,
+): string | null {
+  const slot = findSlots(state, serviceIds, now, p, { customerId }).find((s) => s.start === start);
+  return slot ? assignBarber(state, slot, now, p) : null;
+}
+
 /** NextFree(shop) for the map pin (§3.4). */
 export const nextFree = (state: ShopState, serviceIds: string[], now: Instant, p: Params = defaultParams) =>
   earliestSlot(state, serviceIds, now, now, p)?.start ?? null;

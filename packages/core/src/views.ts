@@ -3,13 +3,14 @@
  * "8 min left", "minutes until you leave" and "back in 12 min" are all computed here.
  */
 import { defaultParams, type Params } from './config';
+import { lateReference } from './arrival';
 import { delayAction, shiftOption, timeToLeave, type DelayAction } from './alerts';
 import { inChair } from './booking';
 import { isOnDutyAt } from './duty';
 import { currentSession, effectiveStart, freeFrom, queueOf } from './lane';
 import { predictShop } from './predict';
 import type { Slot } from './slots';
-import { toMinutes, type Instant } from './time';
+import { minutes, toMinutes, type Instant } from './time';
 import type { Barber, Booking, ShopState } from './types';
 import { watchdogTick } from './watchdog';
 
@@ -33,8 +34,12 @@ export interface TrackerView {
   /** When to leave home (needs the travel estimate saved at booking). */
   leaveAt: Instant | null;
   minutesUntilLeave: number | null;
+  /** Not arrived by this → the worker moves the booking once, then no-show (M0-B). Same reference as the worker. */
+  lateMoveAt: Instant;
   /** δ ≥ 15: a closer slot at the same shop, if any (M0-A). */
   shift: Slot | null;
+  /** The line before this booking, anonymous (no names or codes of other customers). */
+  queue: { inChair: number; ahead: number };
 }
 
 export function trackerView(
@@ -58,7 +63,21 @@ export function trackerView(
     action: delayAction(pred?.delayMin ?? 0, p),
     leaveAt,
     minutesUntilLeave: leaveAt === null ? null : minsUntil(leaveAt, now),
+    lateMoveAt: lateReference(booking, pred, now) + minutes(p.lateMoveAfterMin),
     shift: pred ? shiftOption(s, booking, pred, now, p) : null,
+    queue: {
+      inChair: s.bookings.filter(inChair).length,
+      // waiting bookings predicted to sit down before this one ("2 ahead of you")
+      ahead: s.bookings.filter(
+        (b) =>
+          b.id !== bookingId &&
+          (b.status === 'confirmed' || b.status === 'arrived') &&
+          effectiveStart(
+            b.slotStart,
+            predictions.find((x) => x.bookingId === b.id),
+          ) < eff,
+      ).length,
+    },
   };
 }
 

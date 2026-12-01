@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { alertsDue, delayAction, shiftOption, timeToLeave } from '../src/alerts';
-import { inArrivalWindow, lateAction } from '../src/arrival';
+import { inArrivalWindow, lateAction, lateReference } from '../src/arrival';
 import { effectiveStart, type Prediction } from '../src/lane';
 import { minutes } from '../src/time';
 import { at, booking, hhmm, inChairSince, shopState } from './fixtures';
@@ -152,5 +152,17 @@ describe('late customer (M0-B, M0-C)', () => {
     ).toEqual({
       kind: 'no_show',
     });
+  });
+});
+
+describe('lateReference (M0-B)', () => {
+  const b = booking({ barberId: 'raju', start: '16:00', min: 25 });
+  it('shop still busy → the predicted start; chair ready → the time we last told them', () => {
+    expect(hhmm(lateReference(b, pred(b.id, b.slotStart, 20), at('16:05')))).toBe('16:20');
+    expect(hhmm(lateReference(b, pred(b.id, b.slotStart, 15), at('16:15')))).toBe('16:00');
+    expect(
+      hhmm(lateReference({ ...b, lastNotifiedDelayMin: 20 }, pred(b.id, b.slotStart, 25), at('16:30'))),
+    ).toBe('16:20');
+    expect(hhmm(lateReference(b, undefined, at('16:15')))).toBe('16:00');
   });
 });

@@ -1,6 +1,7 @@
 /** Arrival window, late move and no-show (formulae §7, decisions M0-Q3, M0-B, M0-C). */
 import { defaultParams, type Params } from './config';
 import { without } from './booking';
+import type { Prediction } from './lane';
 import { findSlots, type Slot } from './slots';
 import { minutes, type Instant } from './time';
 import type { Booking, ShopState } from './types';
@@ -8,6 +9,14 @@ import type { Booking, ShopState } from './types';
 /** EffectiveStart − 45 ≤ arrived_at ≤ EffectiveStart + 15 (the window follows the cascade). */
 export const inArrivalWindow = (arrivedAt: Instant, effStart: Instant, p: Params = defaultParams): boolean =>
   arrivedAt >= effStart - minutes(p.earlyWindowMin) && arrivedAt <= effStart + minutes(p.lateWindowMin);
+
+/**
+ * The start a customer is held to for lateness (M0-B). The cascade can't place an absent customer's start before
+ * `now`, so their predicted start slides with the clock; it is only meaningful while the shop is still busy.
+ * Shop still busy (P in the future) → P. Chair ready → the time we last told them: S + the last notified delay.
+ */
+export const lateReference = (b: Booking, pred: Prediction | undefined, now: Instant): Instant =>
+  pred && pred.start > now ? pred.start : b.slotStart + minutes(b.lastNotifiedDelayMin);
 
 export type LateAction = { kind: 'none' } | { kind: 'move'; slot: Slot } | { kind: 'no_show' };
 

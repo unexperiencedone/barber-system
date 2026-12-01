@@ -6,7 +6,16 @@
  */
 import { defaultParams, type Params } from './config';
 import { inArrivalWindow } from './arrival';
-import { bookingServices, canDo, inChair, isActive, isWaiting, lengthMs, servicesById } from './booking';
+import {
+  bookingServices,
+  canDo,
+  inChair,
+  isActive,
+  isWaiting,
+  lengthMs,
+  servicesById,
+  without,
+} from './booking';
 import { addOnMinutes, serviceDuration, totalPaise } from './duration';
 import { isOnDutyAt } from './duty';
 import { currentSession, effectiveStart } from './lane';
@@ -23,6 +32,7 @@ import type {
   EventSource,
   Payment,
   PaymentMethod,
+  Service,
   ShopState,
 } from './types';
 import { watchdogTick } from './watchdog';
@@ -35,8 +45,17 @@ export type Command =
   | { type: 'reject_check_in'; bookingId: string } // counter taps "Not here"
   | { type: 'mark_arrived'; bookingId: string; override?: boolean } // counter approves; override = outside window
   | { type: 'start'; bookingId: string; barberId?: string } // "Start next", always a manual tap
-  | { type: 'add_service'; bookingId: string; serviceId: string }
+  /** `fit`: customer self-service before the start. Must fit the barber's free time without moving anyone (no M0-Q1 shove). */
+  | { type: 'add_service'; bookingId: string; serviceId: string; fit?: boolean }
   | { type: 'walk_in'; serviceIds: string[]; barberId?: string; customerName?: string }
+  | {
+      type: 'book'; // app booking (architecture §5.1): the slot must still be feasible at confirm time
+      serviceIds: string[];
+      slotStart: Instant;
+      customerId: string;
+      customerName: string;
+      travelMin: number | null;
+    }
   | { type: 'free_chair'; bookingId: string } // chair free, billing pending
   | { type: 'complete'; bookingId: string; method: PaymentMethod } // Paid & Done
   | { type: 'ack_overrun'; bookingId: string } // "still in chair" (B1)
@@ -50,6 +69,9 @@ export type Command =
       reason: 'reassign' | 'late' | 'shift';
     }
   | { type: 'watchdog'; bookingId: string }
+  /** "I'm on my way" after the leave time passed: tells the counter, changes no times (the late rule still applies). */
+  | { type: 'on_my_way'; bookingId: string }
+  | { type: 'alert_sent'; bookingId: string; delayMin?: number; leave?: boolean } // debounce state (§5.2), worker only
   | { type: 'undo'; changes: Change[]; at: Instant };
 
 export interface CommandContext {
@@ -131,6 +153,34 @@ export function bookingCode(id: string): string {
 }
 
 /** Find a booking, check the transition, then run `fn`. */
+/**
+ * Customer "+ Add service" before the start: the longer booking must still start at the same time with the same
+ * barber, without moving anyone else. It extends the SOLD time (plannedEnd), so the DB overlap guard covers it.
+ */
+function addServiceFitting(s: ShopState, b: Booking, svc: Service, speed: number, x: Ctx): CommandResult {
+  if (b.status !== 'confirmed' || x.now >= b.slotStart || !b.barberId) return fail('not_allowed');
+  if (b.items.some((i) => i.serviceId === svc.id)) return fail('not_allowed');
+  const ids = [...b.items.map((i) => i.serviceId), svc.id];
+  const slot = findSlots(without(s, b.id), ids, x.now, x.p, {
+    from: b.slotStart,
+    customerId: b.customerId,
+    barberIds: [b.barberId],
+    leadMin: 0,
+  })[0];
+  if (slot?.start !== b.slotStart) return fail('no_capacity');
+  const end = b.slotStart + minutes(serviceDuration([...bookingServices(s, b), svc], speed, x.p));
+  const items = [
+    ...b.items,
+    { serviceId: svc.id, pricePaise: svc.pricePaise, plannedMin: svc.baseMin, addedMidChair: false },
+  ];
+  return update(x, 'add_service', b, {
+    items,
+    totalPaise: totalPaise(items),
+    plannedEnd: end,
+    expectedEnd: end,
+  });
+}
+
 function withBooking(
   state: ShopState,
   id: string,
@@ -179,6 +229,13 @@ const handlers: Handlers = {
   check_in: (s, c, x) =>
     withBooking(s, c.bookingId, null, (b) =>
       b.status === 'confirmed' ? update(x, c.type, b, { checkinRequestedAt: x.now }) : fail('bad_transition'),
+    ),
+
+  on_my_way: (s, c, x) =>
+    withBooking(s, c.bookingId, null, (b) =>
+      b.status === 'confirmed' && b.checkinRequestedAt === null
+        ? { ok: true, changes: [], events: [event(x, c.type, b.id, b.status, b.status)], at: x.now }
+        : fail('bad_transition'),
     ),
 
   reject_check_in: (s, c, x) =>
@@ -242,6 +299,7 @@ const handlers: Handlers = {
       if (!isActive(b) || (b.status === 'in_service' && !svc.isAddonAllowed)) return fail('not_allowed');
       if (barber && !barber.skills.includes(svc.id)) return fail('not_allowed');
       const speed = barber?.speedFactor ?? 1;
+      if (c.fit) return addServiceFitting(s, b, svc, speed, x);
       const midChair = b.status === 'in_service';
       // Never rejected for running into the next booking: predict() reassigns or shifts the others (M0-Q1).
       const expectedEnd = midChair
@@ -255,7 +313,6 @@ const handlers: Handlers = {
     }),
 
   walk_in(s, c, x) {
-    const services = servicesById(s, c.serviceIds);
     const opts = {
       leadMin: 0,
       gridMin: x.p.durationStepMin,
@@ -264,48 +321,60 @@ const handlers: Handlers = {
     const slot = findSlots(s, c.serviceIds, x.now, x.p, opts)[0];
     if (!slot) return fail('no_capacity');
     const barberId = c.barberId ?? assignBarber(s, slot, x.now, x.p);
-    const speed = s.barbers.find((b) => b.id === barberId)!.speedFactor;
-    const end = slot.start + minutes(serviceDuration(services, speed, x.p));
-    const id = x.newId();
-    const items = services.map((sv) => ({
-      serviceId: sv.id,
-      pricePaise: sv.pricePaise,
-      plannedMin: sv.baseMin,
-      addedMidChair: false,
-    }));
-    const row: Booking = {
-      id,
-      shopId: s.shop.id,
-      code: bookingCode(id),
-      customerId: null,
-      customerName: c.customerName ?? 'Walk-in',
+    const row = newBooking(s, x, {
+      serviceIds: c.serviceIds,
       barberId,
+      start: slot.start,
       anyBarber: !c.barberId,
       source: 'walk_in',
       status: 'arrived',
-      slotStart: slot.start,
-      plannedEnd: end,
-      expectedEnd: end,
-      items,
-      totalPaise: totalPaise(items),
-      billingPending: false,
-      paymentMissing: false,
-      checkinRequestedAt: null,
+      customerId: null,
+      customerName: c.customerName ?? 'Walk-in',
       arrivedAt: x.now,
-      startedAt: null,
-      endedAt: null,
-      extensions: 0,
-      watchdogAckedAt: null,
-      lateMoves: 0,
       travelMin: null,
-      lastNotifiedDelayMin: 0,
-      delayAlertsSent: 0,
-      leaveReminderSentAt: null,
-    };
+    });
     return {
       ok: true,
       changes: [{ table: 'bookings', op: 'insert', row }],
-      events: [event(x, c.type, id, null, 'arrived')],
+      events: [event(x, c.type, row.id, null, 'arrived')],
+      at: x.now,
+    };
+  },
+
+  book(s, c, x) {
+    if (x.actorId !== c.customerId) return fail('not_allowed');
+    const known = new Set(s.services.map((sv) => sv.id));
+    if (
+      !c.serviceIds.length ||
+      new Set(c.serviceIds).size !== c.serviceIds.length ||
+      !c.serviceIds.every((id) => known.has(id))
+    )
+      return fail('not_found'); // input from the client: never let an unknown id reach servicesById (it throws)
+    const slot = findSlots(s, c.serviceIds, x.now, x.p, { customerId: c.customerId }).find(
+      (sl) => sl.start === c.slotStart,
+    );
+    if (!slot) return fail('no_capacity');
+    // keep the barber this customer's hold reserved, if it is still free for them
+    const held = s.holds.find(
+      (h) =>
+        h.customerId === c.customerId && h.slotStart === c.slotStart && slot.barberIds.includes(h.barberId),
+    );
+    const row = newBooking(s, x, {
+      serviceIds: c.serviceIds,
+      barberId: held?.barberId ?? assignBarber(s, slot, x.now, x.p),
+      start: slot.start,
+      anyBarber: true,
+      source: 'app',
+      status: 'confirmed',
+      customerId: c.customerId,
+      customerName: c.customerName,
+      arrivedAt: null,
+      travelMin: c.travelMin,
+    });
+    return {
+      ok: true,
+      changes: [{ table: 'bookings', op: 'insert', row }],
+      events: [event(x, c.type, row.id, null, 'confirmed')],
       at: x.now,
     };
   },
@@ -386,6 +455,17 @@ const handlers: Handlers = {
       return update(x, c.type, b, { expectedEnd: r.expectedEnd, extensions: r.extensions }, 'watchdog');
     }),
 
+  alert_sent: (s, c, x) =>
+    withBooking(s, c.bookingId, null, (b) => {
+      const after: Partial<Booking> = {};
+      if (c.delayMin !== undefined) {
+        after.lastNotifiedDelayMin = c.delayMin;
+        after.delayAlertsSent = b.delayAlertsSent + 1;
+      }
+      if (c.leave) after.leaveReminderSentAt = x.now;
+      return { ok: true, changes: [patch(b, after)], events: [], at: x.now };
+    }),
+
   undo(_s, c, x) {
     if (x.now - c.at > x.p.undoWindowSec * 1000) return fail('undo_expired');
     const changes = invert(c.changes);
@@ -397,6 +477,56 @@ const handlers: Handlers = {
     return { ok: true, changes, events, at: x.now };
   },
 };
+
+// ---------------------------------------------------------------- new bookings
+
+type NewBooking = Pick<
+  Booking,
+  'barberId' | 'anyBarber' | 'source' | 'status' | 'customerId' | 'customerName' | 'arrivedAt' | 'travelMin'
+> & { serviceIds: string[]; barberId: string; start: Instant };
+
+/** A fresh booking row: items snapshot today's prices; planned = expected end = start + D (§2). */
+function newBooking(s: ShopState, x: Ctx, o: NewBooking): Booking {
+  const services = servicesById(s, o.serviceIds);
+  const speed = s.barbers.find((b) => b.id === o.barberId)!.speedFactor;
+  const end = o.start + minutes(serviceDuration(services, speed, x.p));
+  const id = x.newId();
+  const items = services.map((sv) => ({
+    serviceId: sv.id,
+    pricePaise: sv.pricePaise,
+    plannedMin: sv.baseMin,
+    addedMidChair: false,
+  }));
+  return {
+    id,
+    shopId: s.shop.id,
+    code: bookingCode(id),
+    customerId: o.customerId,
+    customerName: o.customerName,
+    barberId: o.barberId,
+    anyBarber: o.anyBarber,
+    source: o.source,
+    status: o.status,
+    slotStart: o.start,
+    plannedEnd: end,
+    expectedEnd: end,
+    items,
+    totalPaise: totalPaise(items),
+    billingPending: false,
+    paymentMissing: false,
+    checkinRequestedAt: null,
+    arrivedAt: o.arrivedAt,
+    startedAt: null,
+    endedAt: null,
+    extensions: 0,
+    watchdogAckedAt: null,
+    lateMoves: 0,
+    travelMin: o.travelMin,
+    lastNotifiedDelayMin: 0,
+    delayAlertsSent: 0,
+    leaveReminderSentAt: null,
+  };
+}
 
 // ---------------------------------------------------------------- public API
 
@@ -429,4 +559,26 @@ export function applyChanges(state: ShopState, changes: Change[]): ShopState {
     }
   }
   return { ...state, bookings, duty };
+}
+
+/** Services the customer could still add to this booking right now (each one passes `add_service` fit mode). */
+export function addableServices(
+  state: ShopState,
+  bookingId: string,
+  now: Instant,
+  p: Params = defaultParams,
+) {
+  const b = state.bookings.find((x) => x.id === bookingId);
+  if (!b || b.status !== 'confirmed' || now >= b.slotStart) return [];
+  const barber = state.barbers.find((x) => x.id === b.barberId);
+  return state.services.filter(
+    (svc) =>
+      !b.items.some((i) => i.serviceId === svc.id) &&
+      (!barber || barber.skills.includes(svc.id)) &&
+      execute(
+        state,
+        { type: 'add_service', bookingId, serviceId: svc.id, fit: true },
+        { now, actorId: null, source: 'button', newId: () => 'probe', params: p },
+      ).ok,
+  );
 }

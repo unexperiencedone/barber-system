@@ -10,6 +10,7 @@ export type LiveEvent =
   | { type: 'lanes.changed'; shopId: string; at: Instant }
   | { type: 'checkin.requested'; bookingId: string; at: Instant }
   | { type: 'watchdog.chime'; bookingId: string; barberId: string; at: Instant }
+  | { type: 'customer.on_way'; bookingId: string; customerName: string; etaMin: number | null; at: Instant }
   | { type: 'alert'; bookingId: string; kind: 'delay' | 'leave' | 'moved'; at: Instant };
 
 export const channels = {
