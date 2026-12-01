@@ -84,8 +84,10 @@ flowchart TD
   UI --> TRACKER
   UI --> LANES["Counter Board X: lane tile per barber"]
   LANES --> QD["M0-D Lanes in chair order"]
-  UI --> QG["M0-G Name = token AppName"]
+  UI --> QG["M0-G Name = token SalonChalo"]
   UI --> QH["M0-H English first"]
+  UI --> QJ["M0-J Home map only after a service pick"]
+  UI --> QK["M0-K Look: Electric Mint from Stitch"]
   UI --> UNDEC["Undecided settings: language, dark mode,<br/>haptics/chimes, app name"]
 
   %% ---- Infra
@@ -166,8 +168,10 @@ Product promise: tell the customer when to leave, and seat them on time
 │   │   └── T14 Manifest, theme-color, icon read tokens.css   [default]
 │   ├── Home hero, Tracker ring, Lane tiles
 │   │   └── M0-D Lanes in chair order                         [agreed]
-│   ├── M0-G Name = token AppName                             [agreed]
+│   ├── M0-G Name = token SalonChalo                          [agreed]
 │   ├── M0-H English first                                    [agreed]
+│   ├── M0-J Home map only after a service pick               [agreed]
+│   ├── M0-K Look: Electric Mint from Stitch                  [agreed]
 │   └── Undecided settings: dark mode, haptics/chimes         [default]
 └── Infrastructure
     ├── D8 pnpm + Turborepo ── T1 pnpm 10, TS 6               [agreed / default]

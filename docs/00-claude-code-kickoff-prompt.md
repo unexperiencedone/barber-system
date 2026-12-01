@@ -92,7 +92,9 @@ Rules: status is never shown by colour alone (always text or an icon). Times use
 Tap targets ≥ 48 px (Counter Board ≥ 56 px). Meet WCAG AA contrast; write a test or script that checks each
 text/background token pair and fails CI below 4.5:1 for body text.
 Still undecided (leave sensible defaults, make each a setting): language (English / Hinglish / हिन्दी),
-dark mode, haptics and chimes, app name and logo. Use the placeholder name "AppName".
+dark mode, haptics and chimes, logo.
+App name: working name "SalonChalo" (tagline "Chalo, kursi ready hai"), NOT final until trademark and domain checks are done.
+Keep the name in ONE config value (e.g. packages/ui/brand.ts) and never hard-code it in components, the manifest or copy.
 
 ## How to work
 - First reply with a short plan (folders, packages, milestones inside this session) and wait for my OK.

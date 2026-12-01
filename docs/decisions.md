@@ -304,10 +304,84 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
   for payments that happen at the counter anyway.
 - **Status:** agreed.
 
-### M0-G · The product name is a placeholder token
-- **What:** The name is `NEXT_PUBLIC_APP_NAME` (default `AppName`), read only through `settings.appName`. Branding comes later.
+### M0-G · The product name is one token: SalonChalo
+- **What:** The name is `NEXT_PUBLIC_APP_NAME` (default `SalonChalo` since 1 Dec 2026), read only through `settings.appName`.
 - **Why:** Renaming must be a one-value change, like the palette.
 - **Status:** agreed.
+
+### M0-L · Home and tracker from the user's sketch (1 Dec 2026)
+- **Home, no booking:** location (left) | account (right) · search (salon / service) · round service buttons ·
+  Previous bookings · Fastest + nearest. No map, no rates board, no "best for you" hero on Home.
+- **Home, booked:** the same, with a small wide booking card (photo, salon, token, leave countdown, chair time) in place of
+  the service buttons. Tapping it opens the full-screen map. **Add service, "I'm on my way" and the delay question each sit
+  outside the card**, below it, so the card never clutters.
+- **Wallet cards:** both lists are stacked like passes in a wallet: every card's header strip shows, one card is open.
+- **Fastest + nearest** = core `rankNearby`: one list, the earliest chair the person can actually reach (now + travel with
+  traffic + margin), ties broken by shorter travel then rating. Each card shows "Leave 3:44 → arrive 3:50" as clock
+  times (no countdown before booking), refreshed live.
+- **Previous bookings:** a card opens the booking's details; Rebook sits on the card (straight to slot picking).
+  The details screen follows the user's flight-details reference: photo hero with "Your visit to {salon}", one main
+  action (Book this again), a one-line paid/status row, then a visit-pass card (token tag, chair time ──✂ minutes──
+  done time, status pills, dashed divider, services | barber, address), and "View salon". Grey page, white cards.
+- **Add service (customer):** until the start time, only services that fit the same barber's free time without moving
+  anyone (core `add_service` with `fit`, listed by `addableServices`). It extends the sold time (`plannedEnd`), so the DB
+  overlap guard covers it. Staff add-ons keep M0-Q1 (never refused, others shift).
+- **"I'm on my way":** shows once the leave time has passed and the customer hasn't checked in. One tap chimes the counter
+  (toast + two-tone sound, `customer.on_way`), at most once per booking. **It changes no rules:** not arrived by
+  EffectiveStart + 15 → moved once, then no-show (M0-B, M0-C). The card says that time.
+- **Delay question:** unchanged rule (only when the shop is very late, M0-Q2), its own card.
+- **Tracker = full-screen map:** our route (Routes API, traffic-aware two-wheeler, drawn with a moving flow), "you",
+  the salon as a photo pin; widgets float on top (leave countdown + chair time, ahead of you, token, on time / late);
+  Add service sits right under the leave widget; a sheet holds services, total, I'm here, Navigate, Cancel.
+- **Route colours (1 Dec 2026):** the road is coloured by Google's live speed readings (TRAFFIC_ON_POLYLINE:
+  normal = primary, slow = amber, jam = red). The glow around it and the "you" dot show the customer's situation (core
+  `routeTone`): mint = time to spare · amber = within 5 min of leaving, or past it · red = leaving now can't reach the
+  chair time by road (top pill says "Running late") · no route once checked in. The tracker's "Leave in" uses the live
+  road minutes, not the travel time saved at booking. Traffic-on-polyline is billed at a higher Routes rate; the
+  route stays cached 10 min per area, so the cost per booking stays small.
+- **Map look (1 Dec 2026, from the user's two reference images):** one cloud map style on the Map ID with a light and
+  a dark version; both maps pass `colorScheme: 'FOLLOW_SYSTEM'`, so the phone's setting picks one.
+  Light = `docs/map-style-light.json` (blue-white land, steel-blue water, soft mint parks, periwinkle highways,
+  white streets, dark slate labels). Dark = `docs/map-style-dark.json` (charcoal-navy land, deep navy water, dark
+  green parks, slate roads, grey labels). Both: no shop/landmark icons, no transit, park names kept. New cloud styling
+  JSON format; `political.border` takes no colour stylers, so it's left at Google's default.
+- **Salons from Google (1 Dec 2026):** where we have no partner shop, the Maps tab still shows real salons: Google
+  Places Nearby Search (barber shop / hair salon / beauty salon, 3 km, nearest 20, core `fetchNearbySalons`), as grey
+  "Not on SalonChalo yet" pins with directions and an "Open in Google Maps" link, never Book. Our own shops are removed
+  from Google's list (same spot within 60 m). Only Pro-priced fields (name, position, short address, Maps link); nothing
+  is stored but the place id (Google's terms), so each Maps tab load is one search. Needs Places API (New) on the
+  server key. Both maps use raster tiles: the WebGL renderer took 20-40 s on machines without GPU acceleration.
+- **Location header (1 Dec 2026):** like Zomato / Swiggy / Blinkit: a pin, the area in bold with ▾, city and state
+  under it ("Kakadeo ▾ / Kanpur, Uttar Pradesh"), not "Near you". On tap the browser finds the position, asks Google
+  once for the area name (Maps JS Geocoder, browser key; core `areaFromAddress`) and keeps it in the customer's own
+  `sc_place` cookie for 30 min with the position. Nothing is stored on our side. Lookup fails → "Current location".
+- **Maps tab stays uncluttered (1 Dec 2026):** Google-only salons are small grey dots; a name appears when the dot is
+  tapped or from zoom 17 on. Our salons keep their time chips. The map opens on you + the 6 nearest salons (always
+  including the best bookable one), no closer than zoom 17, and tapping a pin no longer resets the view.
+- **Google's logo and data credit stay visible on every map** (Google's terms): the booking map ends above its bottom
+  panel (`SheetGap`), and the Maps tab card no longer overlaps the map.
+- **Status:** agreed (user's handwritten sketch + answers, 1 Dec 2026).
+
+### M0-K · Look: "Electric Mint" from the Stitch screens
+- **What:** `tokens.css` holds the Electric Mint palette copied from the user's Stitch "Electric Mint & Jade" Home and the
+  C1b, C2, C3, C4 screens: white page, deep green `primary` (#006948), bright mint `live` for "you" and free chairs, a dark
+  `board` for the rate board, amber only for delays and holds. The live / best-for-you card is a mint gradient (`bg-mint`)
+  with frosted panels (`glass`, solid fallback under `prefers-reduced-transparency`). Type: Plus Jakarta Sans for text and
+  headings, Space Grotesk for labels and times, Hind as the Devanagari fallback.
+- **Layout taken from Stitch:** the live card (ahead count, leave-at, anonymous line tiles, route, token), the rates board,
+  "free soon" cards, the Maps tab with a floating salon card, the shop sheet, the service checklist and the slot grid,
+  each with a sticky bottom dock. Content still follows our wireframes: any barber (D7), no other customers' names or codes,
+  no fake hold countdown before M2, nav Home · Maps · Bookings · Account.
+- **Why:** The user picked the Stitch screens as the look; they replace the earlier "Shop Mint" trial.
+- **Status:** agreed.
+
+### M0-J · Home shows a map only after a service is picked
+- **What:** Home draws the map (inside the best-for-you card) only when the customer has tapped a service tile, i.e. `?tile=`
+  is in the URL. Before that, results follow the last service they had, with no map and a one-line hint. Pins show when a
+  chair frees up; the best shop is in chair red. With no `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` the map is a key-free plan
+  (real coordinates, 1 km and 2 km rings); with a key it upgrades to Google Maps with the same pins.
+- **Why:** A map is only useful once we know what the customer wants done; before that it is noise on the first screen.
+- **Status:** replaced by M0-L (1 Dec 2026): Home has no map; the map opens full screen from the active booking.
 
 ### M0-H · English first; other languages later
 - **What:** All text is English, kept in `apps/web/lib/copy.ts`. Hinglish and हिन्दी come after Stage 1 and are added there.
@@ -338,7 +412,9 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
 - **What:** Holds and locks sit behind a `HoldStore` interface in core with an in-memory implementation for M0. The Redis client is added
   in M2 with the real booking flow.
 - **Why:** M0 has no booking flow yet. Adding Redis now would be an extra service to run locally with nothing using it.
-- **Status:** default.
+- **Status:** done (M2). `@barber/db/redis` implements `HoldStore` on Redis (`hold:{shop}:{barber}:{start}`, `hold:customer:{id}`,
+  `lock:{name}`); it is a subpath export so the Node-only client never reaches a browser bundle. With `REDIS_URL` empty the web
+  app falls back to the in-memory store (one process only) and the worker runs without holds.
 
 ### T5 · Design tokens: one file, semantic names, no raw hex anywhere else
 - **What:** `packages/ui/tokens.css` holds (1) the semantic palette variables, (2) the Tailwind v4 `@theme` mapping, and (3) the shadcn
@@ -430,11 +506,48 @@ Not added on purpose: zod (core validates commands by hand), a date library (T2)
 - **What:** In M0, core's `execute` returns `Change[]` + `BookingEvent`s, but nothing writes them to Postgres yet. M1 adds one
   server action that applies the changes in a transaction and publishes the live event.
 - **Why:** M0's scope is "screens render seeded data". Writing commands needs the Counter Board interactions designed in M1.
-- **Status:** default.
+- **Status:** done (M2). See T18 for how a write runs.
 
 ### T17 · Migrations are edited in place until the first deploy
 - **What:** While no database outside local development exists, schema changes edit the two M0 migration files instead of adding
   new ones. From the first shared or production database onwards, every change is a new migration.
 - **Why:** Keeps the schema readable as one file during design. Nothing is lost: `pnpm db:reset` rebuilds local data from the seed.
+- **Status:** ended 1 Dec 2026. The cloud project exists and has both migrations (`supabase db push`, schema only: the seed has
+  known demo passwords and stays local). Every schema change from now on is a new migration file.
+
+### T18 · Every write goes through the server and core; the browser never writes rows
+- **What:** A tap or form calls a server action, which (1) identifies the caller from the session, (2) asks core `mayRun`
+  (the M0-F privilege list for staff; a customer may only `book` for themselves, `check_in`, `cancel`, or accept the Shift
+  offer on their own booking), (3) runs core `execute` on the freshly loaded day, and (4) writes the result with the
+  `apply_changes` RPC in one transaction, then broadcasts `lanes.changed` / `booking.changed`. `apply_changes` checks every
+  update's `before` values (optimistic: a mismatch raises 40001 and the server retries once on fresh state); the exclusion
+  constraint still raises 23P01 for a double booking. The RPC is executable by `service_role` only.
+- **Customers** can no longer insert or update `bookings`, `booking_items` or `booking_events` directly (RLS policies removed).
+- **Undo** (5 s): the server returns an HMAC-signed token with the changes it wrote; the browser sends back only the token.
+- **Why:** core is the only place times are calculated (the golden rule). Letting the browser write rows would let it write times.
 - **Status:** default.
 
+### T19 · Booking lock is per shop, not per barber
+- **What:** `confirmBooking` takes `lock:shop:{id}` (5 s, 10 tries × 150 ms) around load → `book` → write.
+- **Why:** architecture §4 says `lock:barber`, but "any barber" assignment reads every lane, so two customers confirming on
+  different barbers can still race for the same free chair. One shop rarely confirms more than a few bookings a minute.
+- **Status:** default.
+
+### T20 · The customer's location is a 30-minute cookie, never stored
+- **What:** "Use my location" writes `sc_loc` (lat/lng rounded to 3 decimals, about 100 m, 30 min). Pages read it per request
+  for travel times (Routes API, traffic-aware, cached 10 min) and fall back to the default area. Nothing is saved in the database
+  except `bookings.travel_min` at the moment of booking.
+- **Why:** Leave-by and delay alerts need travel time; the address itself is not needed and is personal data.
+- **Status:** default.
+
+### T21 · The worker tick is a pure plan from core
+- **What:** core `planTick(state, now, day)` returns the commands (watchdog, reassign moves, late moves, no-shows,
+  `alert_sent`), the pushes, the counter chimes and whether to close the day. The worker only executes: each command in its
+  own transaction (a conflict skips it until the next tick), pushes only for commands that were written, `close_day` RPC
+  for auto-close (idempotent, snapshots the cashbook totals).
+- **Late rule reference:** the cascade can't place an absent customer's predicted start before `now`, so "15 min past
+  EffectiveStart" uses the predicted start while the shop is still busy, and the time we last told them once the chair is
+  ready (`lateReference`).
+- **Delays are whole minutes** in storage and in pushes.
+- **Why:** keeps every rule testable in core without a database.
+- **Status:** default.

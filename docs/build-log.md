@@ -117,3 +117,31 @@ Decisions are explained in full in `decisions.md`; this log says *when* and *whe
   only on lanes the person may act on and amounts only for roles that see money.
 - Seed: Raju has two finished customers earlier today (his "My work today"; paid, so the cashbook has rows).
 - Verified in the browser as Raju, owner and admin.
+
+## Milestone 2 — booking, holds, writes
+
+### Step 1 · Writes through core (T16, T18)
+- core: `book` command (re-checks the slot with `findSlots`, keeps the held barber), `holdBarber`, `mayRun` (authorize.ts),
+  `HoldStore.lock`. db: `apply_changes` RPC (optimistic `before` checks, per-shop scoping, items, events) + `applyChanges`
+  wrapper; customer write policies removed. pgTAP covers denial, insert/update, stale 40001, overlap 23P01, scoping.
+- Redis `HoldStore` (`@barber/db/redis`), tested against a fake and a real Redis 7.4 container.
+
+### Step 2 · Customer flow
+- Step 2 → `holdSlot` (2-min hold, visitor cookie before sign-in) → step 3 with a countdown → `confirmBooking` (shop lock,
+  traffic-aware travel time from the location cookie) → tracker. Tracker: I'm here, Cancel (tap twice), Shift to the time core
+  offers. Verified in the browser: booking 9BK3 written with items, travel time, event and barber.
+
+### Step 3 · Counter Board
+- Every button is one command: Approve / Not here, Here, Start next, Paid UPI / Paid cash, Still cutting, Done, + Walk-in.
+  A 5-s Undo bar follows each tap (signed token). Verified: Start next, Still cutting, Approve → Undo (events
+  `mark_arrived` then `undo` recorded).
+
+## Milestone 3 — worker
+
+### Step 1 · Tick (T21)
+- core `planTick`: watchdog → reassign → late move / no-show → alerts (`alert_sent` debounce command) → auto-close.
+- worker: `processShop` executes the plan; `close_day` RPC; chimes on `shop:{id}`; alerts on `booking:{id}`.
+- Web Push: opt-in on the tracker (asks only after a tap), subscriptions on `profiles.push_subscriptions` (max 5, dead ones
+  pruned on 404/410), the service worker shows them (one per booking) and opens the tracker. Off until the VAPID keys are set.
+- Checks: core 143, db 9, worker 5, contrast 32, pgTAP 31; lint, hex and typecheck clean.
+
