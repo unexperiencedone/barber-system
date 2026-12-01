@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { Avatar, Label } from '@/components/kit';
+import { Avatar } from '@/components/account-button';
+import { Label } from '@/components/kit';
 import { LegalLinks } from '@/components/legal-page';
 import { SignOut } from '@/components/sign-in';
 import { me } from '@/lib/data';

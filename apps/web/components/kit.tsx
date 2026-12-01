@@ -1,9 +1,9 @@
 import { cn } from '@barber/ui';
-import { ArrowLeft, User } from 'lucide-react';
-import Image from 'next/image';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 import { copy } from '@/lib/copy';
+import { AccountButton } from '@/components/account-button';
 import { LocateButton } from '@/components/locate-button';
 
 /** Small building blocks shared by the customer screens (Stitch "Electric Mint" system). */
@@ -53,33 +53,6 @@ export function Label({ className, ...props }: ComponentProps<'span'>) {
 }
 
 /** Home top bar: location pill (tap to locate), alerts bell and the account button. */
-/** The person's Google profile photo in a ring, or a plain person icon when signed out or without a photo. */
-export function Avatar({
-  photo,
-  size = 36,
-  className,
-}: {
-  photo?: string | null;
-  size?: number;
-  className?: string;
-}) {
-  return (
-    <span
-      style={{ width: size, height: size }}
-      className={cn(
-        'flex shrink-0 items-center justify-center overflow-hidden rounded-pill bg-board text-on-board ring-2 ring-board-accent',
-        className,
-      )}
-    >
-      {photo ? (
-        <Image src={photo} alt="" width={size} height={size} className="size-full object-cover" />
-      ) : (
-        <User aria-hidden className="size-1/2" />
-      )}
-    </span>
-  );
-}
-
 export function HomeBar({
   location,
   photo,
@@ -91,9 +64,7 @@ export function HomeBar({
     <header className="flex items-center justify-between gap-2">
       <LocateButton {...location} />
       <span className="flex items-center gap-1">
-        <Link href="/account" aria-label={copy.account} className="flex size-tap items-center justify-center">
-          <Avatar photo={photo} />
-        </Link>
+        <AccountButton photo={photo ?? null} />
       </span>
     </header>
   );
@@ -113,13 +84,7 @@ export function StackBar({ back, title, right }: { back: string; title: string; 
         </Link>
         <h1 className="truncate text-xl font-bold">{title}</h1>
       </span>
-      {right ?? (
-        <Link href="/account" aria-label={copy.account} className="flex size-tap items-center justify-center">
-          <span className="flex size-8 items-center justify-center rounded-pill bg-primary text-on-primary shadow-card">
-            <User aria-hidden className="size-4" />
-          </span>
-        </Link>
-      )}
+      {right ?? <AccountButton size={32} />}
     </header>
   );
 }
