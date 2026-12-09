@@ -7,12 +7,17 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "next typegen && tsc"
+    "typecheck": "next typegen && tsc",
+    "motion": "remotion studio remotion/index.ts"
   },
   "dependencies": {
     "@barber/core": "workspace:*",
     "@barber/db": "workspace:*",
     "@barber/ui": "workspace:*",
+    "@remotion/media": "4.0.544",
+    "@remotion/paths": "4.0.544",
+    "@remotion/player": "4.0.544",
+    "@remotion/transitions": "4.0.544",
     "@serwist/turbopack": "9.6.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
@@ -21,10 +26,13 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "redis": "5.12.4",
+    "remotion": "4.0.544",
     "server-only": "0.0.1",
     "serwist": "9.6.0"
   },
   "devDependencies": {
+    "@remotion/cli": "4.0.544",
+    "@remotion/tailwind-v4": "4.0.544",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^22.20.7",
     "@types/react": "19.3.3",

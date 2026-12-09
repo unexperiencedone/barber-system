@@ -1,13 +1,13 @@
 'use client';
-import { CalendarCheck, Compass, Store, User } from 'lucide-react';
+import { CalendarCheck, Store, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@barber/ui';
 import { copy } from '@/lib/copy';
 
+/** Three tabs (decision M0-O): the map is Home's List / Map switch, not a tab of its own. */
 const TABS = [
   { href: '/', label: copy.nav.home, icon: Store },
-  { href: '/map', label: copy.nav.maps, icon: Compass },
   { href: '/bookings', label: copy.nav.bookings, icon: CalendarCheck },
   { href: '/account', label: copy.nav.account, icon: User },
 ];
@@ -19,10 +19,10 @@ export function BottomNav() {
   const path = usePathname();
   if (STACK.some((p) => path.startsWith(p))) return null;
   return (
-    <nav className="bar-blur fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)] shadow-sheet">
-      <ul className="mx-auto grid h-16 max-w-md grid-cols-4 items-center">
+    <nav className="bar-blur fixed inset-x-0 bottom-0 z-30 lg:hidden pb-[env(safe-area-inset-bottom)] shadow-sheet">
+      <ul className="mx-auto grid h-16 max-w-md grid-cols-3 items-center">
         {TABS.map(({ href, label, icon: Icon }) => {
-          const active = href === '/' ? path === '/' : path.startsWith(href);
+          const active = href === '/' ? path === '/' || path.startsWith('/map') : path.startsWith(href);
           return (
             <li key={href}>
               <Link

@@ -40,6 +40,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang={settings.language === 'hi' ? 'hi' : 'en'}
       data-theme={settings.theme}
+      suppressHydrationWarning // the intro's pre-paint script may set data-intro
       className={`${jakarta.variable} ${grotesk.variable} ${hind.variable}`}
     >
       <body className="min-h-dvh bg-bg text-text antialiased">

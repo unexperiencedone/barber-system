@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { copy } from '@/lib/copy';
+import { sendPinHot } from '@/lib/pins';
 
 /** best = the top pick; soon / later / none follow core pinState (C1b: mint, amber, grey). */
 /** `google` = a salon Google lists that isn't on SalonChalo (directions only). */
@@ -49,6 +50,17 @@ export const SPEED_TOKEN = {
   jam: '--color-map-jam',
 } as const;
 
+/** Pins and list rows know each other by salon id (lib/pins.ts, components/pin-link.tsx). */
+const hot = (id: string | null, picked = false) => sendPinHot({ id, picked });
+const LIFT =
+  'transition-[translate,scale] duration-200 ease-[var(--ease-spring)] data-[lift]:-translate-y-2 data-[lift]:scale-110 motion-reduce:transition-none';
+/** Space the floating panels cover (desktop full-bleed map), so framing keeps pins in the open part. */
+export type Inset = { top: number; right: number; bottom: number; left: number };
+/** "~10 min" ring around you: radius in km and its tag. */
+export type Reach = { km: number; label: string };
+const pad = (inset: Inset | undefined, n: number) =>
+  inset ? { top: inset.top + n, right: inset.right + n, bottom: inset.bottom + n, left: inset.left + n } : n;
+
 /** The map's bottom edge fading into the page (soft hand-off to the card below). */
 const FADE = 'pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-bg';
 const asDot = (p: MapPin, selected: boolean) => p.tone === 'google' && !selected;
@@ -68,24 +80,34 @@ export function NearbyMap({
   selectedId,
   onPick,
   route = null,
+  inset,
+  reach = null,
 }: {
   origin: LatLng;
   pins: MapPin[];
   label: string;
-  size?: 'card' | 'tall';
+  inset?: Inset;
+  reach?: Reach | null;
+  /** card = small in a card; tall = most of a phone screen; fill = the parent's height (desktop side column). */
+  size?: 'card' | 'tall' | 'fill';
   selectedId?: string;
   onPick?: (id: string) => void;
   /** Road route to the picked salon, drawn traffic-coloured (Maps tab). */
   route?: RouteLine | null;
 }) {
-  const { ref, ready } = useGoogleMap(origin, pins, selectedId, onPick, route);
-  const tall = size === 'tall';
+  const fill = size === 'fill'; // full-bleed: no fade into the page, panels float on it instead
+  const { ref, ready } = useGoogleMap(origin, pins, selectedId, onPick, route, { inset, reach, fade: !fill });
+  const tall = size !== 'card';
   return (
     <figure
-      className={cn('relative m-0 overflow-hidden', tall ? '' : 'glass rounded-card')}
+      className={cn(
+        'relative m-0 overflow-hidden',
+        !tall && 'glass rounded-card',
+        size === 'fill' && 'h-full',
+      )}
       aria-label={label}
     >
-      <div className={cn('relative', tall ? 'h-[56dvh] min-h-96' : 'h-56')}>
+      <div className={cn('relative', size === 'fill' ? 'h-full' : tall ? 'h-[56dvh] min-h-96' : 'h-56')}>
         <Plan
           origin={origin}
           pins={pins}
@@ -95,7 +117,7 @@ export function NearbyMap({
           onPick={onPick}
         />
         <div ref={ref} className={cn('group/map absolute inset-0', ready ? 'opacity-100' : 'opacity-0')} />
-        {!ready && <div aria-hidden className={cn(FADE, 'z-30')} />}
+        {!ready && !fill && <div aria-hidden className={cn(FADE, 'z-30')} />}
       </div>
       {!tall && (
         <figcaption className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-text-muted">
@@ -214,15 +236,24 @@ function Plan({
             type="button"
             aria-pressed={selected}
             aria-label={pinLabel(p)}
-            onClick={() => onPick(p.id)}
+            onClick={() => {
+              onPick(p.id);
+              hot(p.id, true);
+            }}
+            onPointerEnter={() => hot(p.id)}
+            onPointerLeave={() => hot(null)}
             className={cls}
             style={style}
           >
-            {body}
+            <span data-pin-node={p.id} className={cn('flex flex-col items-center', LIFT)}>
+              {body}
+            </span>
           </button>
         ) : (
           <Link key={p.id} href={p.href} aria-label={pinLabel(p)} className={cls} style={style}>
-            {body}
+            <span data-pin-node={p.id} className={cn('flex flex-col items-center', LIFT)}>
+              {body}
+            </span>
           </Link>
         );
       })}
@@ -235,19 +266,23 @@ function Plan({
 type GBounds = { extend(p: LatLng): void };
 type GListener = { remove(): void };
 type GMap = {
-  fitBounds(b: GBounds, padding?: number): void;
+  fitBounds(b: GBounds, padding?: number | Inset): void;
   getZoom(): number | undefined;
   setZoom(z: number): void;
   addListener(event: string, fn: () => void): GListener;
+  setOptions(o: object): void;
 };
 type GMarker = { map: GMap | null };
 type GLine = { setMap(m: GMap | null): void };
 type GMaps = {
-  importLibrary(
-    name: 'maps',
-  ): Promise<{ Map: new (el: HTMLElement, opts: object) => GMap; Polyline: new (opts: object) => GLine }>;
+  importLibrary(name: 'maps'): Promise<{
+    Map: new (el: HTMLElement, opts: object) => GMap;
+    Polyline: new (opts: object) => GLine;
+    Circle: new (opts: object) => GLine;
+  }>;
   importLibrary(name: 'marker'): Promise<{ AdvancedMarkerElement: new (opts: object) => GMarker }>;
   LatLngBounds: new () => GBounds;
+  ControlPosition: Record<'RIGHT_CENTER' | 'RIGHT_BOTTOM', number>;
 };
 type GoogleWindow = Window & { google?: { maps: GMaps }; __salonchaloMaps?: () => void };
 type Live = {
@@ -255,6 +290,7 @@ type Live = {
   maps: GMaps;
   Marker: new (opts: object) => GMarker;
   Line: new (opts: object) => GLine;
+  Circle: new (opts: object) => GLine;
 };
 
 const FIT_NEAREST = 6; // the view opens on you + the 6 nearest salons, so streets and pins have room
@@ -294,7 +330,7 @@ function addFade(el: HTMLElement) {
 }
 
 /** The road to the picked salon: white casing, then each stretch coloured by traffic; framed with you. */
-function drawRoute({ map, maps, Line }: Live, origin: LatLng, route: RouteLine): GLine[] {
+function drawRoute({ map, maps, Line }: Live, origin: LatLng, route: RouteLine, inset?: Inset): GLine[] {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const casing = token(dark ? '--color-board' : '--color-surface');
   const spans = route.traffic.length
@@ -317,7 +353,7 @@ function drawRoute({ map, maps, Line }: Live, origin: LatLng, route: RouteLine):
   const bounds = new maps.LatLngBounds();
   bounds.extend(origin);
   for (const p of route.path) bounds.extend(p);
-  map.fitBounds(bounds, 64);
+  map.fitBounds(bounds, pad(inset, 64));
   const once = map.addListener('idle', () => {
     once.remove();
     if ((map.getZoom() ?? 0) > MAX_FIT_ZOOM) map.setZoom(MAX_FIT_ZOOM);
@@ -339,14 +375,20 @@ function detach(m: GMarker) {
 function pinNode(p: MapPin, selected: boolean, onTap: () => void): HTMLElement {
   const b = document.createElement('button');
   b.type = 'button';
+  b.dataset.pinNode = p.id;
   b.setAttribute('aria-label', pinLabel(p));
-  b.addEventListener('click', onTap);
+  b.addEventListener('click', () => {
+    onTap();
+    hot(p.id, true);
+  });
+  b.addEventListener('pointerenter', () => hot(p.id));
+  b.addEventListener('pointerleave', () => hot(null));
   if (!asDot(p, selected)) {
-    b.className = chipClass(p.tone, selected);
+    b.className = cn(chipClass(p.tone, selected), LIFT);
     b.textContent = chipText(p, selected);
     return b;
   }
-  b.className = 'flex flex-col items-center gap-1 p-1.5'; // padding = a 24 px tap target around the dot
+  b.className = cn('flex flex-col items-center gap-1 p-1.5', LIFT); // padding = a 24 px tap target around the dot
   const name = document.createElement('span');
   name.className = cn(chipClass('google', false), 'hidden group-data-[labels=on]/map:block');
   name.textContent = short(p.name);
@@ -357,7 +399,7 @@ function pinNode(p: MapPin, selected: boolean, onTap: () => void): HTMLElement {
 }
 
 /** Frame you + the nearest salons (always including the best bookable one), capped at street level. */
-function fit({ map, maps }: Live, origin: LatLng, pins: MapPin[]) {
+function fit({ map, maps }: Live, origin: LatLng, pins: MapPin[], inset?: Inset) {
   if (!pins.length) return; // no salons: stay centred on you
   const away = (p: MapPin) => haversineKm(origin, p.at);
   const focus = [...pins].sort((a, b) => away(a) - away(b)).slice(0, FIT_NEAREST);
@@ -366,11 +408,41 @@ function fit({ map, maps }: Live, origin: LatLng, pins: MapPin[]) {
   const bounds = new maps.LatLngBounds();
   bounds.extend(origin);
   for (const p of focus) bounds.extend(p.at);
-  map.fitBounds(bounds, 56);
+  map.fitBounds(bounds, pad(inset, 56));
   const once = map.addListener('idle', () => {
     once.remove();
     if ((map.getZoom() ?? 0) > MAX_FIT_ZOOM) map.setZoom(MAX_FIT_ZOOM);
   });
+}
+
+/** The "~10 min" ring: a soft mint disc around you and its tag on the top edge (Citymapper-style reach). */
+function drawReach({ map, Marker, Circle }: Live, origin: LatLng, reach: Reach): () => void {
+  const ring = new Circle({
+    map,
+    center: origin,
+    radius: reach.km * 1000,
+    clickable: false,
+    strokeColor: token('--color-primary'),
+    strokeOpacity: 0.35,
+    strokeWeight: 1.5,
+    fillColor: token('--color-live'),
+    fillOpacity: 0.1,
+    zIndex: 0,
+  });
+  const tag = document.createElement('span');
+  tag.className =
+    'block rounded-pill bg-surface px-2 py-0.5 font-label text-[10px] font-bold tracking-wide text-primary shadow-card ring-1 ring-primary/20';
+  tag.textContent = reach.label;
+  // the tag sits on the east edge: the opening view is wider than tall, so the top edge is often off screen
+  const east = {
+    lat: origin.lat,
+    lng: origin.lng + reach.km / (111.32 * Math.cos((origin.lat * Math.PI) / 180)),
+  };
+  const marker = new Marker({ map, position: east, content: tag, zIndex: 0 });
+  return () => {
+    hide(ring);
+    detach(marker);
+  };
 }
 
 function useGoogleMap(
@@ -379,10 +451,14 @@ function useGoogleMap(
   selectedId: string | undefined,
   onPick: ((id: string) => void) | undefined,
   route: RouteLine | null,
+  look: { inset?: Inset; reach: Reach | null; fade: boolean },
 ) {
+  const { inset, reach, fade } = look;
+  const clearReach = useRef<() => void>(() => {});
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [version, setVersion] = useState(0); // bumps when a (new) map is ready
+  const [drawn, setDrawn] = useState(0); // bumps when its first tiles are drawn (Google's .gm-style exists)
   const live = useRef<Live | null>(null);
   const markers = useRef<GMarker[]>([]);
   const routeLines = useRef<GLine[]>([]);
@@ -400,7 +476,7 @@ function useGoogleMap(
     const el = ref.current;
     (async () => {
       const maps = await loadMaps(KEY);
-      const [{ Map, Polyline }, { AdvancedMarkerElement }] = await Promise.all([
+      const [{ Map, Polyline, Circle }, { AdvancedMarkerElement }] = await Promise.all([
         maps.importLibrary('maps'),
         maps.importLibrary('marker'),
       ]);
@@ -423,13 +499,14 @@ function useGoogleMap(
       labels();
       const shown = map.addListener('idle', () => {
         shown.remove();
-        addFade(el);
+        setDrawn((d) => d + 1); // tiles are up: the look effect can place the fade now
       });
       const you = document.createElement('span');
       you.className = 'block size-3.5 rounded-pill bg-primary ring-4 ring-surface';
       new AdvancedMarkerElement({ map, position: origin, content: you, title: copy.map.you, zIndex: 4 });
-      live.current = { map, maps, Marker: AdvancedMarkerElement, Line: Polyline };
+      live.current = { map, maps, Marker: AdvancedMarkerElement, Line: Polyline, Circle };
       routeLines.current = [];
+      clearReach.current = () => {};
       markers.current = [];
       fitted.current = '';
       setVersion((v) => v + 1);
@@ -462,7 +539,7 @@ function useGoogleMap(
     });
     if (fitted.current !== pinKey) {
       fitted.current = pinKey;
-      fit(g, origin, pins);
+      fit(g, origin, pins, inset);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `pinKey` captures pins by value
   }, [version, pinKey, selectedId, router]);
@@ -473,9 +550,31 @@ function useGoogleMap(
     const g = live.current;
     if (!g) return;
     routeLines.current.forEach(hide);
-    routeLines.current = route ? drawRoute(g, origin, route) : [];
+    routeLines.current = route ? drawRoute(g, origin, route, inset) : [];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `routeKey` captures the route by value
   }, [version, routeKey]);
+
+  // 4. the look: fade into the page, or (full-bleed) no fade and zoom buttons up out of the place card's way.
+  // Its own effect, since a laptop's first paint is the phone layout (DesktopOnly / useWide) and then flips.
+  useEffect(() => {
+    const g = live.current;
+    const el = ref.current;
+    if (!g || !el) return;
+    if (fade) addFade(el);
+    else el.querySelector('[data-fade]')?.remove();
+    const at = g.maps.ControlPosition;
+    g.map.setOptions({ zoomControlOptions: { position: fade ? at.RIGHT_BOTTOM : at.RIGHT_CENTER } });
+  }, [version, drawn, fade]);
+
+  // 5. the reach ring (desktop full-bleed map)
+  const reachKey = reach ? `${reach.km.toFixed(2)}|${reach.label}` : '';
+  useEffect(() => {
+    const g = live.current;
+    if (!g) return;
+    clearReach.current();
+    clearReach.current = reach ? drawReach(g, origin, reach) : () => {};
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `reachKey` captures the ring by value
+  }, [version, reachKey]);
 
   return { ref, ready: version > 0 };
 }

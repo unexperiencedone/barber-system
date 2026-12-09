@@ -5,9 +5,11 @@ import { ArrowRight, Bike, Clock, CornerUpRight, MapPinOff, Star } from 'lucide-
 import Link from 'next/link';
 import type { RouteLine } from '@barber/core';
 import { useEffect, useState } from 'react';
+import { onPin, PIN_PICK } from '@/lib/pins';
 import { routeToSalon } from '@/app/(customer)/map/actions';
+import { useWide } from '@/components/desktop-only';
 import { directionsUrl } from '@/components/kit';
-import { NearbyMap, type MapPin, type PinTone } from '@/components/nearby-map';
+import { NearbyMap, type Inset, type MapPin, type PinTone, type Reach } from '@/components/nearby-map';
 import { ShopPhoto } from '@/components/shop-photo';
 import { copy } from '@/lib/copy';
 import { km } from '@/lib/format';
@@ -43,19 +45,38 @@ export function MapExplorer({
   shops,
   label,
   initial,
+  layout = 'page',
+  inset,
+  reach,
 }: {
   origin: { lat: number; lng: number };
   shops: MapShop[];
   label: string;
   /** Salon to open on (e.g. tapped on Home); otherwise our best bookable one. */
   initial?: string;
+  /**
+   * page = phone map view (map, card, list); side = the desktop full-bleed map (map filling its parent, card at the
+   * bottom right); auto = page on phones, side on laptops (the Map view, M0-T), one map either way.
+   */
+  layout?: 'page' | 'side' | 'auto';
+  /** side: what the floating panels cover, and the "~10 min" ring (desktop full-bleed Home, M0-S). */
+  inset?: Inset;
+  reach?: Reach | null;
 }) {
+  const wide = useWide();
+  const side = layout === 'side' || (layout === 'auto' && wide);
   // our bookable shops first; a Google-only salon is picked only when we have none nearby
   const [picked, setPicked] = useState(
     shops.find((s) => s.id === initial)?.id ??
       shops.find((s) => s.tone !== 'none' && s.tone !== 'google')?.id ??
       shops.find((s) => s.tone !== 'google')?.id ??
       shops[0]?.id,
+  );
+  // a list opened a salon (Fastest + nearest card on laptops): pick it here too
+  const ids = shops.map((s) => s.id).join('|');
+  useEffect(
+    () => onPin<{ id: string }>(PIN_PICK, ({ id }) => ids.split('|').includes(id) && setPicked(id)),
+    [ids],
   );
   const fromGoogle = shops.some((s) => s.tone === 'google');
   const shop = shops.find((s) => s.id === picked);
@@ -76,76 +97,80 @@ export function MapExplorer({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `targetKey` is the target by value
   }, [targetKey]);
   return (
-    <>
+    <div className={cn(side && 'relative h-full')}>
       <NearbyMap
         origin={origin}
         pins={shops}
         label={label}
-        size="tall"
+        size={side ? 'fill' : 'tall'}
         selectedId={picked}
         onPick={setPicked}
         route={line}
+        inset={inset}
+        reach={reach}
       />
-      {shop?.tone === 'google' ? (
-        <GoogleCard shop={shop} route={line} />
-      ) : shop ? (
-        <article
-          aria-live="polite"
-          className="glass relative z-10 mx-4 mt-3 space-y-3 rounded-card bg-surface/95 p-4 shadow-float"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 items-start gap-3">
-              <ShopPhoto photos={shop.photos} alt="" sizes="48px" className="size-12 shrink-0" />
-              <div className="min-w-0">
-                <p className="truncate text-lg font-bold">{shop.name}</p>
-                <p className="flex items-center gap-2 text-xs text-text-muted">
-                  <span className="font-medium">{shop.distance}</span>
-                  {shop.rating !== null && (
-                    <>
-                      <span aria-hidden className="size-1 rounded-pill bg-border" />
-                      <span className="flex items-center gap-0.5 font-semibold text-warn">
-                        <Star aria-hidden className="size-3.5 fill-warn" /> {shop.rating}
-                      </span>
-                    </>
-                  )}
-                </p>
-              </div>
-            </div>
-            <a
-              href={directionsUrl(shop.at)}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={copy.shop.directions}
-              className="flex size-tap shrink-0 items-center justify-center rounded-pill bg-surface-high"
-            >
-              <CornerUpRight aria-hidden className="size-5" />
-            </a>
-          </div>
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                'flex items-center gap-1 rounded-sm px-2 py-1 font-label text-[11px] font-bold',
-                CHIP[shop.tone],
-              )}
-            >
-              <Clock aria-hidden className="size-3.5" />{' '}
-              {shop.tone === 'none' ? copy.map.noSlotToday : copy.map.freeAt(shop.time)}
-            </span>
-            {shop.price && <span className="truncate text-sm text-text-muted">{shop.price}</span>}
-          </div>
-          <Link
-            href={shop.href}
-            className="flex min-h-tap items-center justify-center gap-1.5 rounded-md bg-primary font-bold text-on-primary shadow-glow active:scale-[0.98]"
+      <div className={cn(side && 'absolute right-4 bottom-4 z-10 w-[23rem] [&>*]:mx-0 [&>*]:mt-0')}>
+        {shop?.tone === 'google' ? (
+          <GoogleCard shop={shop} route={line} />
+        ) : shop ? (
+          <article
+            aria-live="polite"
+            className="glass relative z-10 mx-4 mt-3 space-y-3 rounded-card bg-surface/95 p-4 shadow-float"
           >
-            {copy.book} <ArrowRight aria-hidden className="size-4" />
-          </Link>
-        </article>
-      ) : (
-        <p className="relative z-10 mx-4 mt-3 flex items-center gap-2 rounded-card bg-surface p-4 text-sm font-semibold text-text-muted shadow-float">
-          <MapPinOff aria-hidden className="size-5" /> {copy.map.noneNear}
-        </p>
-      )}
-      {shops.length > 1 && (
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 items-start gap-3">
+                <ShopPhoto photos={shop.photos} alt="" sizes="48px" className="size-12 shrink-0" />
+                <div className="min-w-0">
+                  <p className="truncate text-lg font-bold">{shop.name}</p>
+                  <p className="flex items-center gap-2 text-xs text-text-muted">
+                    <span className="font-medium">{shop.distance}</span>
+                    {shop.rating !== null && (
+                      <>
+                        <span aria-hidden className="size-1 rounded-pill bg-border" />
+                        <span className="flex items-center gap-0.5 font-semibold text-warn">
+                          <Star aria-hidden className="size-3.5 fill-warn" /> {shop.rating}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <a
+                href={directionsUrl(shop.at)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={copy.shop.directions}
+                className="flex size-tap shrink-0 items-center justify-center rounded-pill bg-surface-high"
+              >
+                <CornerUpRight aria-hidden className="size-5" />
+              </a>
+            </div>
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  'flex items-center gap-1 rounded-sm px-2 py-1 font-label text-[11px] font-bold',
+                  CHIP[shop.tone],
+                )}
+              >
+                <Clock aria-hidden className="size-3.5" />{' '}
+                {shop.tone === 'none' ? copy.map.noSlotToday : copy.map.freeAt(shop.time)}
+              </span>
+              {shop.price && <span className="truncate text-sm text-text-muted">{shop.price}</span>}
+            </div>
+            <Link
+              href={shop.href}
+              className="flex min-h-tap items-center justify-center gap-1.5 rounded-md bg-primary font-bold text-on-primary shadow-glow active:scale-[0.98]"
+            >
+              {copy.map.openSalon} <ArrowRight aria-hidden className="size-4" />
+            </Link>
+          </article>
+        ) : (
+          <p className="relative z-10 mx-4 mt-3 flex items-center gap-2 rounded-card bg-surface p-4 text-sm font-semibold text-text-muted shadow-float">
+            <MapPinOff aria-hidden className="size-5" /> {copy.map.noneNear}
+          </p>
+        )}
+      </div>
+      {shops.length > 1 && !side && (
         <section className="mx-4 mt-5 space-y-2" aria-labelledby="nearby">
           <div className="flex items-center justify-between">
             <h2 id="nearby" className="text-sm font-bold">
@@ -189,7 +214,7 @@ export function MapExplorer({
           {fromGoogle && <p className="pt-1 text-[11px] text-text-muted">{copy.map.fromGoogle}</p>}
         </section>
       )}
-    </>
+    </div>
   );
 }
 
@@ -229,7 +254,10 @@ function GoogleCard({ shop, route }: { shop: MapShop; route: RouteLine | null })
         {route ? (
           <span>
             <b className="tabular-nums">{copy.map.routeLine(route.minutes, km(route.distanceKm))}</b>
-            <span className="text-text-muted"> · {copy.map.routeHint}</span>
+            <span className="text-text-muted">
+              {' · '}
+              {route.usualMinutes !== null ? copy.live.usually(route.usualMinutes) : copy.map.routeHint}
+            </span>
           </span>
         ) : (
           <span className="text-text-muted">{copy.map.routeLoading}</span>

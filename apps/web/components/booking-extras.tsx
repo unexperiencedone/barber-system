@@ -79,11 +79,13 @@ export function OnMyWay({
   now,
   tz,
   sent,
+  className,
 }: {
   view: TrackerView;
   now: number;
   tz: string;
   sent: boolean;
+  className?: string;
 }) {
   const due =
     v.booking.status === 'confirmed' &&
@@ -92,7 +94,7 @@ export function OnMyWay({
     now >= v.leaveAt;
   if (!due) return null;
   return (
-    <section className="space-y-2 rounded-card bg-warn-bg p-3 text-warn">
+    <section className={cn('space-y-2 rounded-card bg-warn-bg p-3 text-warn', className)}>
       {sent ? (
         <p role="status" className="flex items-center gap-2 text-sm font-bold">
           <Navigation aria-hidden className="size-4" /> {copy.onWay.sent}

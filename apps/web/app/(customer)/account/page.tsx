@@ -3,7 +3,9 @@ import { Avatar } from '@/components/account-button';
 import { Label } from '@/components/kit';
 import { LegalLinks } from '@/components/legal-page';
 import { SignOut } from '@/components/sign-in';
+import { copy } from '@/lib/copy';
 import { me } from '@/lib/data';
+import { loginHref } from '@/lib/login';
 import { settings } from '@/lib/settings';
 import { supabaseServer } from '@/lib/supabase/server';
 
@@ -21,7 +23,7 @@ const ROWS = [
 export default async function Account() {
   const person = await me(await supabaseServer());
   return (
-    <main className="mx-auto max-w-md space-y-4 p-4">
+    <main className="mx-auto max-w-md space-y-4 p-4 lg:max-w-xl lg:py-8">
       <h1 className="text-2xl font-extrabold">Account</h1>
       <section className="flex items-center justify-between gap-3 rounded-card bg-surface p-4 shadow-card">
         <span className="flex min-w-0 items-center gap-3">
@@ -36,9 +38,14 @@ export default async function Account() {
         {person ? (
           <SignOut />
         ) : (
-          <Link href="/login?as=customer" className="font-semibold text-primary">
-            Sign in
-          </Link>
+          <span className="flex shrink-0 items-center gap-3">
+            <Link href={loginHref('login', '/account')} className="font-semibold text-primary">
+              {copy.auth.logIn}
+            </Link>
+            <Link href={loginHref('signup', '/account')} className="font-semibold text-primary">
+              {copy.auth.signUp}
+            </Link>
+          </span>
         )}
       </section>
       <section className="space-y-2">

@@ -44,7 +44,7 @@ export function PastBooking({ b }: { b: Past }) {
   const status = copy.past.status[b.status] ?? b.status;
 
   return (
-    <main className="mx-auto min-h-dvh max-w-md bg-surface-low pb-10">
+    <main className="mx-auto min-h-dvh max-w-md bg-surface-low pb-10 lg:my-8 lg:min-h-0 lg:max-w-2xl lg:overflow-hidden lg:rounded-hero lg:shadow-card">
       {/* hero */}
       <header className="relative h-80 overflow-hidden">
         <ShopPhoto

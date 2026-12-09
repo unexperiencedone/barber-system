@@ -3,3 +3,92 @@
 
 /* Tailwind must also scan the shared components for class names. */
 @source '../../../packages/ui/src';
+
+/* ------------------------------------------------------------------ motion (decision M0-Q)
+ * One family of curves for the whole app, so everything moves alike: a soft spring for things that appear
+ * (picks, ticks, badges) and a long ease-out for things that travel (sheets, the intro curtain).
+ * Everything here is skipped for people who prefer reduced motion. */
+@theme {
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-pop: pop 0.42s var(--ease-spring) both;
+  --animate-rise: rise 0.6s var(--ease-glide) both;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes sweep {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes ripple {
+  from {
+    opacity: 0.55;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+@keyframes burst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+}
+@keyframes curtain {
+  to {
+    clip-path: inset(0 0 100% 0);
+    visibility: hidden;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* intro (decision M0-R): a dark cover in the server HTML that the Remotion film plays on; lifted when it ends.
+ * The inline script sets data-intro="off" before paint once it has played this visit. 25 s failsafe if JS fails. */
+.intro {
+  clip-path: inset(0 0 0 0);
+  animation: curtain 0.75s var(--ease-glide) 25s forwards;
+}
+.intro.intro-leave {
+  animation: curtain 0.75s var(--ease-glide) forwards;
+}
+:root[data-intro='off'] .intro {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro {
+    display: none;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,5 +1,6 @@
 import { MapExplorer } from '@/components/map-explorer';
 import { ServiceTiles } from '@/components/service-tiles';
+import { ViewSwitch } from '@/components/view-switch';
 import { copy } from '@/lib/copy';
 import { origin as getOrigin } from '@/lib/origin';
 import { googleSalons, isTile, mapPins } from '@/lib/data';
@@ -8,10 +9,14 @@ import { serverNow } from '@/lib/now';
 import { DEFAULT_TILE, SERVICE_TILES } from '@/lib/settings';
 import { supabaseServer } from '@/lib/supabase/server';
 
-export const metadata = { title: 'Map' };
+export const metadata = { title: 'Salons on the map' };
+
+/** Laptops (M0-T): the switch and service chips float top left, so framing keeps pins below them. */
+const FLOAT_INSET = { top: 96, right: 24, bottom: 24, left: 24 };
 
 /**
- * C1b Maps tab (Stitch layout): service chips, a large live map, the picked salon, and the rest. Pin state from core.
+ * Home's map view (decision M0-O: no Maps tab; Home switches List / Map): service chips, a large live map, the picked
+ * salon, and the rest. Pin state from core. Tapping a salon draws its fastest road and opens its card.
  * Salons Google lists but that aren't on SalonChalo come after ours, as grey "not on SalonChalo yet" pins.
  */
 export default async function MapPage({
@@ -31,7 +36,7 @@ export default async function MapPage({
     name: p.name,
     at: { lat: p.lat, lng: p.lng },
     time: p.next === null ? copy.map.noSlotToday : clock(p.next, p.timezone),
-    href: `/book/${p.id}?tile=${tile}`,
+    href: `/s/${p.slug}?tile=${tile}`,
     tone: i === 0 && p.pin !== 'none' ? ('best' as const) : p.pin,
     distance: km(p.distance_km),
     rating: p.rating,
@@ -63,17 +68,33 @@ export default async function MapPage({
       address: g.address,
     }));
   return (
-    <main className="mx-auto max-w-md">
-      <h1 className="sr-only">{copy.nav.maps}</h1>
-      <div className="bar-blur sticky top-0 z-20 px-4 py-2">
-        <ServiceTiles selected={tile} base="/map" />
+    // phones: a sticky bar over the map page. Laptops (M0-T): the same full-bleed map as Home's list view, without
+    // the list panel; the switch and service chips float on it top left, the salon card bottom right
+    <main className="mx-auto max-w-md lg:fixed lg:inset-x-0 lg:top-16 lg:bottom-0 lg:max-w-none">
+      <h1 className="sr-only">{copy.map.heading}</h1>
+      <div className="bar-blur sticky top-0 z-20 space-y-2 px-4 py-2 lg:absolute lg:top-4 lg:left-4 lg:flex lg:max-w-[calc(100%-2rem)] lg:items-center lg:gap-4 lg:space-y-0 lg:rounded-pill lg:bg-surface lg:py-2 lg:pr-2 lg:pl-5 lg:shadow-float">
+        <div className="flex items-center justify-between gap-2 lg:shrink-0">
+          <span className="font-label text-xs font-bold tracking-wider text-text-muted uppercase">
+            {copy.home.fastest}
+          </span>
+          <span className="lg:order-first lg:mr-2">
+            <ViewSwitch view="map" tile={tile} />
+          </span>
+        </div>
+        <div className="lg:min-w-0">
+          <ServiceTiles selected={tile} base="/map" />
+        </div>
       </div>
-      <MapExplorer
-        origin={origin}
-        shops={[...shops, ...others]}
-        label={copy.map.title(label)}
-        {...(pick ? { initial: pick } : {})}
-      />
+      <div className="lg:absolute lg:inset-0 lg:bg-map-land">
+        <MapExplorer
+          origin={origin}
+          shops={[...shops, ...others]}
+          label={copy.map.title(label)}
+          layout="auto"
+          inset={FLOAT_INSET}
+          {...(pick ? { initial: pick } : {})}
+        />
+      </div>
     </main>
   );
 }

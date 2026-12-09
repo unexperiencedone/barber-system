@@ -1,12 +1,13 @@
 import { channels, routeTone, timeToLeave } from '@barber/core';
 import { cn } from '@barber/ui';
-import { ArrowLeft, Navigation } from 'lucide-react';
+import { ArrowLeft, Bike, CalendarPlus, ChevronRight, Navigation, Store } from 'lucide-react';
 import Link from 'next/link';
 import { AddService } from '@/components/add-service';
+import { BookedMoment } from '@/components/booked-moment';
 import { DelayChoice, OnMyWay } from '@/components/booking-extras';
 import { ConfirmSubmit } from '@/components/confirm-submit';
 import { Countdown } from '@/components/countdown';
-import { Label, Pill, directionsUrl } from '@/components/kit';
+import { Label, Pill, cta, directionsUrl } from '@/components/kit';
 import { LiveRefresh } from '@/components/live-refresh';
 import { PastBooking } from '@/components/past-booking';
 import { PushOptIn } from '@/components/push-opt-in';
@@ -16,8 +17,10 @@ import { TrackMap } from '@/components/track-map';
 import { copy } from '@/lib/copy';
 import { onWaySent, pastBooking, routeTo, tracker } from '@/lib/data';
 import { clock, km, rupees } from '@/lib/format';
+import { icsHref } from '@/lib/ics';
 import { serverNow } from '@/lib/now';
 import { origin as getOrigin } from '@/lib/origin';
+import { settings } from '@/lib/settings';
 import { supabaseServer } from '@/lib/supabase/server';
 import { cancelBooking, checkIn } from './actions';
 
@@ -72,20 +75,56 @@ export default async function Tracker({
       ? v.barberName
       : copy.tracker.barberLater;
 
+  // Fresha's "what next" list: the few things people do between booking and the chair
+  const actions = [
+    { href: directionsUrl(info), icon: Navigation, label: copy.tracker.directions, external: true },
+    {
+      href: icsHref({
+        id: bookingId,
+        title: copy.tracker.calendarTitle(info.name),
+        start: v.effectiveStart,
+        minutes: 30,
+        place: `${info.name}, ${info.address}`,
+        url: `${settings.siteUrl}/b/${bookingId}`,
+      }),
+      icon: CalendarPlus,
+      label: copy.tracker.calendar,
+      download: `salonchalo-${v.booking.code}.ics`,
+    },
+    { href: `/s/${info.slug}`, icon: Store, label: copy.tracker.salon },
+  ];
+
   return (
     <main className="fixed inset-0 z-40 overflow-hidden bg-map-land">
+      {q.booked && (
+        <BookedMoment
+          bookingId={bookingId}
+          code={v.booking.code}
+          shop={info.name}
+          chairAt={clock(v.effectiveStart, tz)}
+          leaveAt={v.leaveAt !== null && v.leaveAt > now ? clock(v.leaveAt, tz) : null}
+        />
+      )}
       <LiveRefresh channels={[channels.booking(bookingId), channels.shop(info.id)]} everyMs={15_000} />
       <TrackMap
         origin={here}
         shop={{ lat: info.lat, lng: info.lng, name: info.name, photo: info.photos[0] ?? null }}
         path={route?.path ?? null}
         traffic={route?.traffic ?? []}
+        alternatives={route?.alternatives.map((a) => a.path) ?? []}
         tone={tone}
         pad={PAD}
+        badge={route && status === 'confirmed' ? route.minutes : null}
+      />
+
+      {/* laptops (M0-P): widgets and sheet share a left panel; the map fills the rest */}
+      <div
+        aria-hidden
+        className="absolute inset-y-0 left-0 hidden w-[26rem] border-r border-border bg-bg lg:block"
       />
 
       {/* ---------------------------------------------------------------- floating widgets */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-bg/95 via-bg/60 to-transparent pb-8">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-bg/95 via-bg/60 to-transparent pb-8 lg:right-auto lg:w-[26rem] lg:bg-none lg:pb-0">
         <div className="pointer-events-auto mx-auto max-w-md space-y-2.5 px-4 pt-4">
           <div className="flex items-center justify-between gap-2">
             <Link
@@ -152,16 +191,25 @@ export default async function Tracker({
         </div>
       </div>
 
-      {/* ---------------------------------------------------------------- bottom: own cards, then the sheet */}
-      <SheetGap targetId="track-bottom" />
-      <div id="track-bottom" className="absolute inset-x-0 bottom-0 z-10">
-        <div className="mx-auto max-w-md space-y-2 px-4 pb-2">
-          <OnMyWay view={v} now={now} tz={tz} sent={sent} />
+      {/* ------------------------------------------- the late message and the delay question float (user, 2 Dec 2026):
+          a little above the bottom of the screen, over the sheet, so they never push the map up and shrink it */}
+      <SheetGap targetId="track-float" name="--float-h" />
+      <div
+        id="track-float"
+        className="pointer-events-none absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 lg:right-auto lg:w-[26rem]"
+      >
+        <div className="pointer-events-auto mx-auto max-w-md animate-rise space-y-2 px-4 empty:hidden">
+          <OnMyWay view={v} now={now} tz={tz} sent={sent} className="shadow-float" />
           <DelayChoice view={v} tz={tz} className="shadow-float" />
         </div>
+      </div>
+
+      {/* ---------------------------------------------------------------- bottom: the sheet */}
+      <SheetGap targetId="track-bottom" />
+      <div id="track-bottom" className="absolute inset-x-0 bottom-0 z-10 lg:right-auto lg:w-[26rem] lg:pb-4">
         <section
           aria-label={copy.tracker.title}
-          className="mx-auto max-h-[52dvh] max-w-md space-y-3 overflow-y-auto rounded-t-hero bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet"
+          className="mx-auto max-h-[52dvh] max-w-md space-y-3 overflow-y-auto rounded-t-hero bg-surface p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom)+var(--float-h,0px))] shadow-sheet lg:mx-4 lg:max-h-[calc(100dvh-20rem)] lg:rounded-hero lg:shadow-card"
         >
           <span aria-hidden className="mx-auto block h-1 w-10 rounded-pill bg-surface-high" />
           {q.booked && (
@@ -179,19 +227,41 @@ export default async function Tracker({
             <ShopPhoto photos={info.photos} alt="" sizes="48px" className="size-12 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold">{info.name}</span>
-              <span className="block truncate text-xs text-text-muted">
-                {route ? `${km(route.distanceKm)} · ${copy.live.byRoad(route.minutes)}` : info.address}
-              </span>
+              <span className="block truncate text-xs text-text-muted">{info.address}</span>
             </span>
-            <a
-              href={directionsUrl(info)}
-              target="_blank"
-              rel="noreferrer"
-              className="flex min-h-tap shrink-0 items-center gap-1.5 rounded-md bg-surface-high px-3 text-sm font-bold"
-            >
-              <Navigation aria-hidden className="size-4 text-primary" /> {copy.live.navigate}
-            </a>
           </div>
+
+          {route && status === 'confirmed' && (
+            // M0-O: the road we drew is the fastest in live traffic; its usual time says how today compares
+            <section
+              aria-label={copy.live.fastestRoad}
+              className="flex items-center gap-3 rounded-card bg-surface-low px-3 py-2.5"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-pill bg-ok-bg text-ok">
+                <Bike aria-hidden className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-1.5">
+                  <span className="font-label text-lg font-bold tabular-nums">
+                    {copy.live.nowMin(route.minutes)}
+                  </span>
+                  {route.usualMinutes !== null && (
+                    <span className="text-xs text-text-muted tabular-nums">
+                      {copy.live.usually(route.usualMinutes)}
+                    </span>
+                  )}
+                </span>
+                <span className="block truncate text-xs text-text-muted">
+                  {[km(route.distanceKm), route.via && copy.live.via(route.via)].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+              <Pill tone="ok" className="shrink-0">
+                {route.alternatives.length
+                  ? copy.live.ofRoads(route.alternatives.length + 1)
+                  : copy.live.fastestRoad}
+              </Pill>
+            </section>
+          )}
 
           <ol className="grid grid-cols-4 gap-1 text-center" aria-label="Status">
             {copy.tracker.steps.map((s, i) => (
@@ -229,6 +299,25 @@ export default async function Tracker({
             </p>
           </div>
 
+          <ul className="divide-y divide-border overflow-hidden rounded-card ring-1 ring-border ring-inset">
+            {actions.map(({ href, icon: Icon, label, external, download }) => (
+              <li key={label}>
+                <a
+                  href={href}
+                  download={download}
+                  {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                  className="flex min-h-tap items-center gap-3 px-3.5 py-2.5 text-sm font-semibold active:bg-surface-low"
+                >
+                  <span className="flex size-8 items-center justify-center rounded-pill bg-ok-bg text-primary">
+                    <Icon aria-hidden className="size-4" />
+                  </span>
+                  <span className="flex-1">{label}</span>
+                  <ChevronRight aria-hidden className="size-4 text-text-muted" />
+                </a>
+              </li>
+            ))}
+          </ul>
+
           <PushOptIn />
 
           {v.booking.checkinRequestedAt !== null && status === 'confirmed' ? (
@@ -238,10 +327,7 @@ export default async function Tracker({
           ) : (
             status === 'confirmed' && (
               <form action={checkIn.bind(null, bookingId)}>
-                <ConfirmSubmit
-                  label={copy.imHere}
-                  className="flex min-h-tap w-full items-center justify-center rounded-md bg-primary font-bold text-on-primary shadow-glow active:scale-[0.99]"
-                />
+                <ConfirmSubmit label={copy.imHere} className={`${cta} w-full`} />
               </form>
             )
           )}

@@ -41,6 +41,8 @@ export function TrackMap({
   shop,
   path,
   traffic,
+  alternatives = [],
+  badge = null,
   tone,
   pad,
 }: {
@@ -50,6 +52,10 @@ export function TrackMap({
   path: LatLng[] | null;
   /** Live speed readings along `path` (each stretch coloured by traffic). */
   traffic: TrafficSpan[];
+  /** The slower roads Google also found: drawn faint and grey under the chosen (fastest) one. */
+  alternatives?: LatLng[][];
+  /** Road minutes, shown as a small dark "5 MIN" tag sitting on the route (Uber's pattern). */
+  badge?: number | null;
   /** The customer's situation, shown as the route's glow and the "you" dot (core routeTone). `here` = no route. */
   tone: RouteTone;
   /** Room taken by the widgets (top) and the sheet (bottom), so the route is never hidden under them. */
@@ -57,7 +63,16 @@ export function TrackMap({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  const signature = JSON.stringify([origin, shop, path?.length, path?.[0], traffic, tone, pad]);
+  const signature = JSON.stringify([
+    origin,
+    shop,
+    path?.length,
+    path?.[0],
+    traffic,
+    alternatives.length,
+    tone,
+    pad,
+  ]);
 
   useEffect(() => {
     if (!KEY || !ref.current) return;
@@ -95,6 +110,16 @@ export function TrackMap({
       const route = tone !== 'here'; // checked in: the trip is over, only the pins stay
 
       if (route) {
+        // the slower roads, faint, so the chosen one reads as "the fast way"
+        for (const alt of alternatives)
+          new Polyline({
+            map,
+            path: alt,
+            strokeColor: token('--color-text-muted'),
+            strokeOpacity: 0.35,
+            strokeWeight: 5,
+            zIndex: 0,
+          });
         // status glow → white casing → road coloured by traffic → moving flow
         new Polyline({
           map,
@@ -190,9 +215,29 @@ export function TrackMap({
       pin.append(head, tail);
       new AdvancedMarkerElement({ map, position: shop, content: pin, title: shop.name, zIndex: 5 });
 
+      if (route && path && badge !== null) {
+        const tag = document.createElement('span');
+        tag.className =
+          'flex flex-col items-center rounded-md bg-board px-2 py-1 font-label leading-none text-on-board shadow-float animate-pop';
+        const n = document.createElement('b');
+        n.className = 'text-base';
+        n.textContent = String(badge);
+        const unit = document.createElement('span');
+        unit.className = 'text-[9px] tracking-widest';
+        unit.textContent = 'MIN';
+        tag.append(n, unit);
+        new AdvancedMarkerElement({
+          map,
+          position: path[Math.floor(path.length / 2)],
+          content: tag,
+          zIndex: 4,
+        });
+      }
+
       const bounds = new maps.LatLngBounds();
       for (const p of [origin, shop, ...(path ?? [])]) bounds.extend(p);
-      map.fitBounds(bounds, pad);
+      // laptops: the panel sits beside the map (not over it), so an even margin is enough
+      map.fitBounds(bounds, matchMedia('(min-width: 1024px)').matches ? 72 : pad);
       setReady(true);
     })().catch((e: unknown) => {
       console.error('[TrackMap]', e);
@@ -207,7 +252,10 @@ export function TrackMap({
 
   return (
     // ends at the top of the bottom panel (SheetGap), so Google's logo and credit stay visible
-    <div className="absolute inset-x-0 top-0 bottom-[var(--sheet-h,0px)] bg-map-land" aria-hidden>
+    <div
+      className="absolute inset-x-0 top-0 bottom-[var(--sheet-h,0px)] bg-map-land lg:bottom-0 lg:left-[26rem]"
+      aria-hidden
+    >
       {!ready && <Plan />}
       <div ref={ref} className="absolute inset-0" />
     </div>

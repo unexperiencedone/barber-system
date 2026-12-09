@@ -14,6 +14,8 @@ import {
   withoutPartners,
   findSlots,
   nextFree,
+  nearbyArea,
+  openState,
   pinState,
   rankNearby,
   serviceDuration,
@@ -41,9 +43,17 @@ export function tileServices(state: ShopState, tile: TileKey): string[] | null {
   return ids.every(Boolean) ? (ids as string[]) : null;
 }
 
+/** Our salons near you (core nearbyArea, M0-U): all within 3 km, or the nearest few up to 15 km when that's thin. */
+const nearShops = async (db: Db, origin: LatLng) =>
+  nearbyArea(await shopsNear(db, origin, defaultParams.nearbyMaxKm), (s) => s.distance_km);
+
+/** Sort key for "opens soonest": open-but-full and never-opening salons go last. */
+const opensKey = (h: ReturnType<typeof openState>) =>
+  h.open || h.opensAt === null ? Number.MAX_SAFE_INTEGER : h.opensAt;
+
 /** "Free near you" + hero card (§3.5): every nearby shop ranked by minutes until you're in the chair. */
 export async function nearby(db: Db, origin: LatLng, tile: TileKey, now: number) {
-  const shops = await shopsNear(db, origin, defaultParams.nearbyRadiusKm);
+  const shops = await nearShops(db, origin);
   const [times, loaded] = await Promise.all([
     travel.estimate(
       origin,
@@ -74,7 +84,21 @@ export async function nearby(db: Db, origin: LatLng, tile: TileKey, now: number)
     ];
   });
   const extra = new Map(candidates.map((c) => [c.shopId, c.extra]));
-  return rankNearby(candidates, now).map((r) => ({ ...r, ...extra.get(r.shopId)! }));
+  const ranked = rankNearby(candidates, now).map((r) => ({ ...r, ...extra.get(r.shopId)! }));
+  // M0-M: salons with no chair you can reach today still show, by their opening hours (closed → when it opens;
+  // open but full → no chair today), after the ranked ones: soonest opening first, then nearest.
+  const shown = new Set(ranked.map((r) => r.shopId));
+  const later = candidates
+    .filter((c) => !shown.has(c.shopId))
+    .map((c) => ({
+      shopId: c.shopId,
+      distanceKm: c.distanceKm,
+      travelMin: c.travelMin,
+      info: c.extra.info,
+      hours: openState(c.extra.info.openHours, now, c.extra.info.timezone),
+    }))
+    .sort((a, b) => opensKey(a.hours) - opensKey(b.hours) || a.distanceKm - b.distanceKm);
+  return { ranked, later };
 }
 
 export type Me = { name: string; email: string; photo: string | null };
@@ -168,7 +192,7 @@ export async function pastBooking(db: Db, bookingId: string) {
 const routes = new Map<string, { value: Awaited<ReturnType<typeof fetchRoute>>; expires: number }>();
 export async function routeTo(origin: LatLng, shop: { id: string; lat: number; lng: number }) {
   const cell = (x: number) => Math.round(x / defaultParams.travelCacheCellDeg);
-  const key = `${cell(origin.lat)}:${cell(origin.lng)}:${shop.id}`;
+  const key = `${cell(origin.lat)}:${cell(origin.lng)}:${shop.id}@${shop.lat},${shop.lng}`; // a moved salon re-routes
   const hit = routes.get(key);
   if (hit && hit.expires > Date.now()) return hit.value;
   const value = await fetchRoute({ apiKey: process.env.GOOGLE_ROUTES_API_KEY, fetch }, origin, shop);
@@ -182,7 +206,7 @@ export const tileFor = (services: string[] | undefined): TileKey =>
 
 /** Maps tab (C1b): nearby shops with their pin state (§3.4) for one service tile, plus photo and price. */
 export async function mapPins(db: Db, origin: LatLng, now: number, tile: TileKey = DEFAULT_TILE) {
-  const shops = await shopsNear(db, origin, defaultParams.nearbyRadiusKm);
+  const shops = await nearShops(db, origin);
   const road = await travel.estimate(
     origin,
     shops.map((s) => ({ id: s.id, at: { lat: s.lat, lng: s.lng } })),
@@ -242,7 +266,11 @@ export async function travelTo(origin: LatLng, shop: { id: string; lat: number; 
   const est = (await travel.estimate(origin, [{ id: shop.id, at: { lat: shop.lat, lng: shop.lng } }])).get(
     shop.id,
   )!;
-  return { minutes: est.minutes, leaveFor: (seatAt: number) => timeToLeave(seatAt, est.minutes) };
+  return {
+    minutes: est.minutes,
+    distanceKm: est.distanceKm, // by road (straight line only if Routes fails)
+    leaveFor: (seatAt: number) => timeToLeave(seatAt, est.minutes),
+  };
 }
 
 export async function tracker(db: Db, bookingId: string, now: number) {
@@ -319,7 +347,7 @@ export async function googleSalons(origin: LatLng, partners: LatLng[]) {
 
 /** Home: salons Google lists near you that aren't on SalonChalo, nearest by road first (no chair times). */
 export async function otherSalons(db: Db, origin: LatLng) {
-  const ours = await shopsNear(db, origin, defaultParams.nearbyRadiusKm);
+  const ours = await nearShops(db, origin);
   return googleSalons(
     origin,
     ours.map((s) => ({ lat: s.lat, lng: s.lng })),
