@@ -309,6 +309,28 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
 - **Why:** Renaming must be a one-value change, like the palette.
 - **Status:** agreed.
 
+### M0-Z · The landing page moves: a living map, a picture per step, sections that rise in (10 Dec 2026)
+- **What:** the hero's picture is a small map of a made-up neighbourhood: salons drop in, your reach ring breathes,
+  the road to the salon that seats you soonest draws itself and a rider travels it (7 s loop), with "Leave by"
+  and the salon card floating above. Find / Book / Go each get a moving picture made of the app's own parts
+  (ranked bars, slot chips, a ride bar with "shop running late"). The journey line has its own section; salons
+  get a small Counter Board. Sections rise in once as they scroll into view.
+- **Rules:** made-up places and times only; demo times always read as 5:20 PM India time so the page never says
+  "2:58 AM". Reveals only hide content when JS runs (`html[data-js]`). Reduced motion: loops stop at their
+  finished picture (`.scene`), reveals and curves become instant.
+- **Why (user):** "the landing page is so simple make it more animatic graphical and all".
+- **Where:** `components/landing/` (`hero-scene`, `step-art`, `reveal`), `app/page.tsx`, keyframes in
+  `app/globals.css`.
+
+### Fix · Opening the app from the landing page no longer needs a reload (10 Dec 2026)
+- **Bug:** "Open SalonChalo" went to `/home`, but the white intro cover stayed up until a reload. The script that
+  picks this visit's film lived inside the app layout, and React never runs scripts it adds during a client-side
+  move, so the cover waited for a film that never started.
+- **Fix:** the script now runs in the root `<head>` on every full page load, landing page included
+  (`lib/intro.ts`). Once the film has played, `data-intro` is set to `off`, so going back to the landing page and
+  in again doesn't play it twice. Customer screens now show a loading outline straight away
+  (`app/(customer)/loading.tsx`), so switching tabs while the server works no longer looks frozen.
+
 ### M0-Y · The landing page is the front door `/`; the app starts at `/home` (10 Dec 2026)
 - **What:** `/` is the landing page (M0-W), with the site's `WebSite` JSON-LD (M0-X). The customer Home moved
   to `/home`; every "Home" link, the tab bars, filter and List/Map links, back buttons and the sign-in default
