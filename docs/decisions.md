@@ -309,6 +309,172 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
 - **Why:** Renaming must be a one-value change, like the palette.
 - **Status:** agreed.
 
+### M0-V · Staff screens: tabs at the bottom with icons; cards that read at a glance (10 Dec 2026)
+- **What:** below laptop width the staff tabs are a bottom bar with an icon over each label, in thumb reach (the
+  laptop rail of M0-Q stays). Each chair card on the Counter reads top to bottom: barber (initial, name, chair)
+  and a state pill with icon and word (Busy / Free / On break / Off today) over a coloured band; who's in the
+  chair with a time-left bar and "Done by 11:58 PM"; anyone waiting to pay; who's next with one button. Free,
+  break and off say what they mean in one line ("Ready for the next customer", "Back in 12 min"). My day reuses
+  the same card for the barber's own chair (no money, M0-F). The Dashboard shows four numbers with icons and a
+  one-line meaning each, every chair right now, and its links with icons and what each holds.
+- **Motion:** cards rise in once, staggered; a changed state pops; the time bar sweeps in and glides as it
+  refreshes. All skipped with reduced motion.
+- **Why (user):** "add icons for tabs … keep them at the bottom and make the cards and everything more easy to
+  understand".
+- **Where:** `components/staff-nav.tsx`, `staff-link.tsx`, `counter/lane-tile.tsx`, `(shop)` pages; core
+  `LaneView.session` gained `startedAt`, `endsAt`, `progress` (T13: screens don't compute times).
+- **Status:** built (10 Dec 2026). The full staff design pass (layout per role, animation language) is still to
+  come.
+
+### M0-U · Home always shows the closest salons, even past 3 km (9 Dec 2026)
+- **What:** "near you" is every salon within `nearbyRadiusKm` (3 km). When that's fewer than `nearbyCount` (5),
+  the nearest ones further out join, up to `nearbyMaxKm` (15 km), nearest first (core `nearbyArea`). Home's
+  ranking, its "later" list, the Maps tab and the Google de-dupe all use the same set. Only that set is sent for
+  road times, so Routes calls don't grow.
+- **Why (user):** with the location on the default area (Kakadeo), the five sample salons near Kanpur University
+  (3.5–4.5 km away) vanished, so Home looked empty. A salon 5 km away should still show when it's among the closest.
+- **Example:** from Kakadeo: Sample Salon 0.4 km, then Gents Point 3.5, Kalyanpur Grooming 3.7, Campus Cuts 3.9,
+  The Fade Room 4.4. Mint & Mane (4.45 km) is 6th, so it shows only from closer by.
+- **Where:** `core/src/nearby.ts` (`nearbyArea`; `rankNearby` now drops only shops past 15 km),
+  `core/src/config.ts`, `apps/web/lib/data.ts` (`nearShops`).
+- **Status:** built (user asked, 9 Dec 2026).
+
+### M0-T · Laptop Home: full-bleed map, floating list, the booking as a journey bar (9 Dec 2026)
+- **Aim (user):** it should feel like a professional service for daily life. Patterns are borrowed, never looks
+  (Electric Mint, our fonts, nothing that reads as Swiggy / Zomato).
+- **What, from ≥ 1024 px:**
+  - **Map (Apple Maps / Google Maps web):** fills the screen under the top bar, no box and no fade. Everything
+    else floats on it. Framing keeps the pins clear of the panels (`inset`). Zoom buttons sit right-centre, the
+    place card bottom right.
+  - **List panel:** 33rem wide, so the four filter chips fit on one line (user). It scrolls without a visible
+    scrollbar (user). It holds search, services, filters, Previous bookings, Fastest + nearest and Other salons.
+  - **Pins ⇄ rows (Airbnb):** hovering a row lifts its pin above the others. Hovering a pin lights its row.
+    Picking a pin scrolls its row into view (`components/pin-link.tsx`, `data-pin` / `data-pin-node`).
+  - **Reach ring (Citymapper):** a soft mint disc, e.g. "5 MIN RIDE". Core `reachRing` takes the smallest of
+    2 / 5 / 10 / 15 min that holds at least 4 salons, and the edge runs through the farthest of them. It's
+    honest, and it fits the opening view.
+  - **Your booking (Flighty + Uber web):** when booked, a journey bar floats over the map: Leave → Arrive →
+    In the chair → Done on one green line. The "now" dot moves along it, and the ride time sits on the road
+    stretch. A late shop shows the new chair time in amber with the booked one struck through. Above the line:
+    salon, code, services, queue ("1 ahead of you"), leave countdown or status, and "Open live map". Below it:
+    Add service / I'm on my way / the delay question. The map opens on the booked salon with your road to it.
+  - **Minimise (Live Activity):** the bar shrinks to a small dark capsule ("Leave in 11:59") and opens again.
+  - **Small laptops (1024–1279 px):** the bar heads the list panel instead, since the map beside it is too narrow.
+- **Times:** `TrackerView.arriveAt` and `doneAt` come from core (T13). The bar only places the dot between stops.
+- **Phones:** unchanged.
+- **Preview:** `/dev/journey` (dev only) shows the bar booked, late and in the chair.
+- **Status:** built (user asked, 9 Dec 2026).
+
+### M0-S · Log in / Sign up when signed out; one location display, pin only (9 Dec 2026)
+- **What:** where the account photo sits, a signed-out visitor sees **Log in** and **Sign up** (phones: Home's top
+  bar; laptops: the top bar; stack screens on phones: only "Log in", to leave room for the title). Both open
+  `/login?as=customer&mode=…&next=<this screen>`; Google makes the account the first time, so it is the same button
+  with other words ("Create your SalonChalo account" / "Log in to SalonChalo") and a link to switch.
+- **Location:** phones show a bar on Home: a pin in a soft mint circle, a small label ("Your location" or
+  "Approximate" in green while it is only the default area), the area in bold, the city, state under it. No ▾ after
+  the name (user, 9 Dec 2026). Laptops show it as a pill in the top bar instead (area bold, city muted, and "Use my
+  location" while approximate); Home then drops its own bar there. One icon only, the pin (user, 9 Dec 2026).
+- **Why:** a visitor couldn't tell they weren't signed in (a blank person icon), and the location had no hint
+  whether it was really theirs.
+- **Where:** `components/account-button.tsx`, `components/locate-button.tsx`, `components/top-nav.tsx`,
+  `app/(customer)/layout.tsx` (knows who and where, so the top bar doesn't flash), `app/login/page.tsx`, `lib/login.ts`.
+- **Status:** built (user asked, 9 Dec 2026).
+
+### M0-R · Motion films made with Remotion: one line that never lifts (5 Dec 2026)
+- **What:** the intro and the "Booked" moment are Remotion films (`apps/web/remotion/`), played in the app with
+  `@remotion/player` (loaded only when a film shows). They replace the CSS intro and Web-Audio chime of M0-Q.
+- **The idea:** one green line, the *thread*, guides the eye through every film and never lifts. It draws the logo,
+  wraps the service you pick, becomes the fastest road to the chair (slower roads dashed, a "5 MIN" tag on it), winds
+  the leave-time clock, arrives at the chair, and ends as the line under the name. Between scenes the camera follows it
+  upward (slide from bottom), so the guide reads as one journey.
+- **When:** the very first time → the whole guide (~15 s: Pick · Reach · Leave · Sit; Skip any time, "Get started" at
+  the end). The installed app (home-screen PWA) counts on its own, so its first launch after download plays the whole
+  guide too. Every later visit → only the guide's last scene (~3 s, the line comes home under the name), once per visit
+  (user, 5 Dec 2026). After Confirm → "Booked": the thread closes a ring, it
+  fills, our chime rings (`public/sounds/booked.wav`, made by `scripts/make-chime.mjs`, nothing copied), ripples and
+  sparks, tick, token and chair time. Reduced motion: no intro; "Booked" shows its finished frame, still.
+- **Look:** on the app's white page (user, 5 Dec 2026): deep green thread with a soft mint glow, dark text, the app's
+  own fonts and tokens (no colours of their own).
+- **Sound:** browsers only allow sound after a tap, and the Player's clock runs on Web Audio, so silent films play
+  muted and the chime plays only after Confirm (a tap).
+- **Tools:** edit in Remotion Studio, `pnpm --filter @barber/web motion`; compare in `/dev/motion`.
+- **Licence:** Remotion is free for individuals and companies of up to 3 people; a paid company licence is needed above that.
+- **Status:** built (user asked, 4 Dec 2026).
+
+### M0-Q · One coherent feel: Electric Mint + the habits of Fresha, Booksy, Zomato, Uber; intro and "booked" moments (2 Dec 2026)
+- **Direction:** keep Electric Mint (design question answered: A). Coherence comes from habits, not a new palette
+  (studied on Mobbin: Fresha, Booksy, Zomato, Swiggy, Uber, Fresha web, Airbnb web).
+- **Habits now in code:**
+  - one primary button (`cta`: mint pill + arrow, springs in on press) and one bottom bar on every booking step
+    (`BookingBar`: total + count/time on the left, next step on the right);
+  - one way to pick (`PickMark` + `pickCard`): picked = mint outline + tick, not picked = "+" (or an empty ring for
+    one-of choices like a time); used for services (booking and salon page) and times;
+  - review step = one summary card (salon, time, chair time, leave-by, line items, total) and the late / no-show rule
+    in plain words before Confirm;
+  - Home: quick filter chips (Open now · Within 2 km · Under ₹200 · Rated 4.5+, in `?f=`), salon photo on every card;
+  - salon page: "Open · closes 9 PM" under the name, next free chair + a folding week, photo counter and thumbnails;
+  - tracker: Get directions / Add to calendar (.ics) / Salon details list; a dark "5 MIN" tag sits on the road;
+  - staff on laptops: icon rail on the left; the counter keeps chairs as columns with check-ins and Up next beside.
+- **Motion (slice-like: smooth, clean):** one curve family (`--ease-spring` for things that appear, `--ease-glide`
+  for things that travel). Intro once per visit (~2 s, tap to skip, pure CSS). After Confirm, a dark full-screen
+  "Booked" moment (disc springs in, tick draws, ripples + burst, token and chair time rise) with our own chime made
+  in the browser (two bell notes, no audio file, nothing copied from GPay / PhonePe / slice) and a short buzz.
+  All of it is skipped for people who prefer reduced motion. Dev preview: `/dev/motion`.
+- **Status:** built (user asked, 2 Dec 2026).
+
+### M0-P · Laptops and monitors get their own layout, same app (2 Dec 2026; Home superseded by M0-T)
+- **What:** at 1024 px and up the customer app swaps the bottom tabs for a top bar (wordmark, Home, Bookings, photo).
+  Home becomes two columns: the list on the left, a live map of the same salons on the right (sticky), so no
+  List / Map switch is needed there. The salon page puts photos left and hours + rate list + Book right; the service
+  picker is a centred dialog, not a bottom sheet. The tracker puts its widgets and sheet in a left panel with the map
+  filling the rest. Bookings, account and the booking steps stay one readable column, a little wider.
+- **Why:** the phone layout stretched or floated in the middle of a wide screen. Same pages and data, only layout
+  changes (Tailwind `lg:`), so phones are unaffected. The desktop map mounts only on wide screens (`DesktopOnly`), so
+  phones never pay for a second Google map.
+- **Status:** built (user asked, 2 Dec 2026). Staff screens (counter, me) not reworked yet.
+
+### M0-O · No Maps tab: Home switches List / Map; booked customers see the fastest road (2 Dec 2026)
+- **What:** the bottom bar is Home · Bookings · Account. Fastest + nearest has a List / Map switch (`ViewSwitch`); the map
+  view (`/map`) shows the same salons as pins with chair times, Google's other salons as grey dots, and draws your road
+  when you tap one. A salon's card on the map opens its salon page (one booking path, M0-N).
+- **Why:** the tab had no job Home didn't already do (user couldn't name one). Zomato, Swiggy and Urban Company show a
+  map when it helps you choose, not as a destination. A "plan from somewhere else / later today" map can come back as
+  a tab once booking for later exists.
+- **Fastest road after booking:** core `fetchRoute` asks Google for alternative two-wheeler routes (traffic-aware) and
+  takes the one fastest in live traffic. The tracker draws it (slower roads faint and grey underneath) and its sheet
+  shows "5 min now · usually 7 min · 2.7 km · via Barsaitpur Rd · Fastest of 3 roads". "Usually" is Google's time for
+  that road without traffic (`staticDuration`). Road names are asked for in English (`languageCode: en-IN`).
+- **Status:** agreed (user, 2 Dec 2026).
+
+### M0-N · One booking path, salon page and Bookings tab from the user's sketch (1 Dec 2026)
+- **Cards go on when tapped open:** on Home, tapping a card that is already open opens the salon (Fastest + nearest) or
+  the booking (Previous bookings); tapping a closed card still just opens it.
+- **Salon page** (`/s/[slug]`), in the sketch's order: photo slideshow (swipe, moves by itself every 4 s until touched, never
+  with reduced motion) → name, rating, address, Directions, road distance → opening hours (today, open/closed now, next free
+  chair or when it opens, the whole week) → rate list → Book. The chair-by-chair queue, express time chips and the route
+  map left this page (the tracker and the Maps tab show the road).
+- **Book asks for services first:** Book, or tapping a service in the rate list, opens a sheet with what was picked on
+  Home already ticked; "See times" goes to the time step, then confirm. Home's own Book button skips the sheet (the service
+  tile already chose) and goes straight to times. So every booking is services → time → confirm.
+- **Bookings tab:** Now (checked in / in the chair), Upcoming (booked), Past (done, cancelled, missed; newest first, last
+  30). Every row opens the booking: the live tracker, or the details screen once it is over.
+- **Late-night label:** a salon that is open but has no chair you can reach today says "Open till 12:00 AM" and "no chair
+  you can reach before it closes", instead of "Full today" (booking is still today-only, so after about 11:20 PM a 24-hour
+  salon has no slot until midnight).
+- **Status:** agreed (user's sketch, 1 Dec 2026).
+
+### M0-M · Closed salons still show on Home, by their opening hours (1 Dec 2026)
+- **What:** Fastest + nearest lists the salons where you can still get a chair today, ranked as before, and **then** every
+  other salon within reach that offers the service: closed ones with "Closed · Opens tomorrow at 11:00 AM" (soonest
+  opening first, then nearest), open-but-full ones with "Full today". They have no Book button, only the salon's page.
+  When nothing is open: "Nothing you can reach is open right now. Here's when they open." Core `openState(hours, now, tz)`
+  decides open-until or next opening (a week ahead; "24:00" = midnight). Booking stays today-only (M0 scope).
+- **Why:** "It's better to show closed than no salons" (user): an empty list at night looks broken.
+- **Testing and development only:** the cloud sample salons (`packages/db/supabase/sample/kalyanpur-salons.sql`) run three
+  shops 24 hours (Campus Cuts, The Fade Room, Kalyanpur Grooming Studio) so something is always bookable while building, and
+  two on day hours (Gents Point, Mint & Mane) so the closed state shows. Remove them before launch.
+- **Status:** agreed (user, 1 Dec 2026).
+
 ### M0-L · Home and tracker from the user's sketch (1 Dec 2026)
 - **Home, no booking:** location (left) | account (right) · search (salon / service) · round service buttons ·
   Previous bookings · Fastest + nearest. No map, no rates board, no "best for you" hero on Home.
