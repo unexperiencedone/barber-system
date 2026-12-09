@@ -1,12 +1,44 @@
+<div align="center">
+
+<img src="docs/images/banner.png" alt="SalonChalo: book the next free barber chair near you" width="100%" />
+
 # SalonChalo
 
 **Book the next free barber chair near you, and know exactly when to leave.**
+
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Status](https://img.shields.io/badge/status-Milestone_0-006948)](docs/build-log.md)
+[![License](https://img.shields.io/badge/license-proprietary-555555)](LICENSE)
+
+[How it works](#how-it-works) · [Getting started](#getting-started) · [Architecture](docs/01-architecture.md) ·
+[Decisions](docs/decisions.md)
+
+</div>
+
+<table>
+  <tr>
+    <td width="72%"><img src="docs/images/landing-desktop.png" alt="The landing page on a laptop" /></td>
+    <td width="28%"><img src="docs/images/landing-phone.png" alt="The landing page on a phone" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Landing page · laptop</sub></td>
+    <td align="center"><sub>Landing page · phone</sub></td>
+  </tr>
+</table>
 
 SalonChalo is a slot-booking app for neighbourhood barber shops and salons in India. It runs as a PWA you can
 install. Customers see which salon can actually seat them soonest (ride time plus wait, not just distance), book a
 slot, and follow a live tracker that tells them when to leave and warns them if the shop is running late. Shop staff
 run the day from a Counter Board on a phone or tablet, with every chair, every walk-in and every payment one tap
 away.
+
+|                 | For customers                                      | For salons                                               |
+| --------------- | -------------------------------------------------- | -------------------------------------------------------- |
+| **Find**        | Salons ranked by minutes until you're seated       | Customers who are actually on their way                  |
+| **Book**        | Real slots from live capacity, Google sign-in      | Walk-ins and bookings in one queue                       |
+| **Run the day** | A live timeline: leave, arrive, in the chair, done | A Counter Board: every chair, Paid UPI / cash in one tap |
 
 > **Status: Milestone 0 (foundation), in active development.** The customer app and the Counter Board work
 > end to end against a local or cloud database. Duty, Cashbook and Shop settings are still placeholders, and the
@@ -125,16 +157,17 @@ scripts/      Repo checks (e.g. no raw hex colours outside tokens.css)
 
 Inside `apps/web`:
 
-| Path                        | What                                                                                              |
-| --------------------------- | ------------------------------------------------------------------------------------------------- |
-| `app/(customer)/`           | Home, Map, salon page `/s/[slug]`, booking `/book/[shopId]`, tracker `/b/[id]`, Bookings, Account |
-| `app/(shop)/shop/[shopId]/` | Dashboard, Counter, My day, Duty, Cashbook, Settings                                              |
-| `app/(admin)/admin/`        | Shop list and onboarding                                                                          |
-| `app/dev/`                  | Design previews (tokens, motion, journey bar). These pages return 404 in production               |
-| `components/`               | Screens' building blocks (`kit.tsx` holds the shared parts)                                       |
-| `lib/copy.ts`               | Every word on screen, in one place                                                                |
-| `lib/data.ts`               | Server-side loaders: database → core view models                                                  |
-| `remotion/`                 | The intro and "booked" films                                                                      |
+| Path                        | What                                                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `app/page.tsx`              | The landing page at `/` (install button, what the app does)                                               |
+| `app/(customer)/`           | Home `/home`, Map, salon page `/s/[slug]`, booking `/book/[shopId]`, tracker `/b/[id]`, Bookings, Account |
+| `app/(shop)/shop/[shopId]/` | Dashboard, Counter, My day, Duty, Cashbook, Settings                                                      |
+| `app/(admin)/admin/`        | Shop list and onboarding                                                                                  |
+| `app/dev/`                  | Design previews (tokens, motion, journey bar). These pages return 404 in production                       |
+| `components/`               | Screens' building blocks (`kit.tsx` holds the shared parts)                                               |
+| `lib/copy.ts`               | Every word on screen, in one place                                                                        |
+| `lib/data.ts`               | Server-side loaders: database → core view models                                                          |
+| `remotion/`                 | The intro and "booked" films                                                                              |
 
 ---
 
@@ -179,7 +212,7 @@ This drops and re-creates the **local** database only.
 ### 4. Run
 
 ```bash
-pnpm dev           # web on http://localhost:3000, plus the worker
+pnpm dev           # web on http://localhost:3000 (landing page; the app is /home), plus the worker
 ```
 
 ### 5. Sign in with the demo users (local only)
@@ -215,6 +248,7 @@ All of them live in one `.env` at the repo root, read by the web app, the worker
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`                   | browser           | The map (restrict the key by HTTP referrer)                              |
 | `NEXT_PUBLIC_DEFAULT_LAT`, `NEXT_PUBLIC_DEFAULT_LNG`                                  | browser           | Where "you" are before location is shared                                |
 | `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPPORT_EMAIL`           | browser           | Branding, absolute links, contact on /privacy and /terms                 |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`                                                | browser           | Google Search Console ownership tag (optional)                           |
 | `NEXT_PUBLIC_ENABLE_DEMO_LOGIN`                                                       | dev               | Shows the demo sign-in buttons. Ignored in production builds             |
 | `WORKER_TICK_MS`                                                                      | worker            | Tick interval                                                            |
 | `REDIS_URL`, `…VAPID…`, `SENTRY_DSN`                                                  | later             | Holds/locks, Web Push, error tracking (later milestones)                 |
@@ -286,6 +320,16 @@ header has the command. **Remove them before launch.**
    - Supabase → Authentication → URL configuration (Site URL and redirect URLs)
    - your Google OAuth client's authorised JavaScript origins and redirect URIs
    - the HTTP-referrer restriction of the Maps browser key
+
+### Search and install
+
+- **Search:** public pages (the landing page `/`, Home `/home`, Map, salon pages, Privacy, Terms) have canonical links, link
+  previews and structured data (`WebSite` with the site's name on Home; `HairSalon` on each salon page).
+  Personal and staff pages are `noindex` and kept out by `robots.txt`. The sitemap is at `/sitemap.xml`.
+- **After the first deploy:** add the domain to Google Search Console, verify it with
+  `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`, and submit `https://<domain>/sitemap.xml`.
+- **Install:** the landing page `/` and Account have an Install button: Chrome's own prompt on Android and laptops, the
+  Share → Add to Home Screen steps on iPhone.
 
 ### Worker
 

@@ -309,6 +309,43 @@ Symbols are the same as in `02-formulae.md`: `S_k` = booked slot start, `P_k` = 
 - **Why:** Renaming must be a one-value change, like the palette.
 - **Status:** agreed.
 
+### M0-Y · The landing page is the front door `/`; the app starts at `/home` (10 Dec 2026)
+- **What:** `/` is the landing page (M0-W), with the site's `WebSite` JSON-LD (M0-X). The customer Home moved
+  to `/home`; every "Home" link, the tab bars, filter and List/Map links, back buttons and the sign-in default
+  now point there (`lib/routes.ts`). `/welcome` redirects permanently to `/`.
+- **Installed app:** the manifest's `start_url` is `/home`, so people who installed open straight into the
+  app, never the landing page. Notifications also open `/home` by default.
+- **Why (user):** "make the landing page the first page".
+- **Where:** `app/page.tsx`, `app/(customer)/home/page.tsx`, `lib/routes.ts`, `next.config.mjs` (redirect),
+  `app/manifest.ts`.
+
+### M0-X · Search: public pages indexed under the app's name; personal and staff pages never (10 Dec 2026)
+- **What:** every public page (Home, Map, `/welcome`, salon pages `/s/…`, Privacy, Terms) has its own canonical
+  URL, title, description and link preview (`og:site_name` = app name; the `/og` image, or the salon's photo).
+  Home and `/welcome` carry `WebSite` + `Organization` + `WebApplication` JSON-LD, so Google can show
+  "SalonChalo" instead of the domain. Salon pages carry `HairSalon` (address, map point, opening hours, a
+  Reserve action). `sitemap.xml` lists the public pages and every active salon; `robots.txt` points to it.
+- **Not indexed, on purpose:** booking trackers `/b/…` (a person's name and booking), the booking steps,
+  Bookings, Account, sign-in, staff `/shop/…` and `/staff`, admin, dev pages, offline. They carry `noindex`, and
+  robots.txt keeps crawlers out. Sample salons (ids `bbbbbbbb-…`) are made up: `noindex`, and not in the
+  sitemap.
+- **No star ratings in structured data:** our ratings aren't reviews collected on the page, and Google's rules
+  don't allow self-made review markup.
+- **Why (user):** "add canonical site, do proper seo and indexing and make all the pages indexable"; "add google
+  ld and also add proper name so that when indexed instead of domain app name shows".
+- **Needs:** `NEXT_PUBLIC_SITE_URL` set to the real domain (Vercel's production domain is the fallback).
+- **Where:** `lib/seo.tsx`, `app/robots.ts`, `app/sitemap.ts`, `app/og/route.tsx`, each page's `metadata`.
+
+### M0-W · Install button and a landing page (10 Dec 2026)
+- **What:** `InstallButton` uses Chrome's and Edge's real install prompt (`beforeinstallprompt`, caught by a
+  tiny script in `<head>` before React loads). iPhones get the Share → Add to Home Screen steps; other browsers
+  get the menu steps; inside the installed app it becomes "Open". The landing page (`/welcome`, now `/`, M0-Y) is Flighty- and
+  Citymapper-style: one promise, the product as the picture, then how it works, why, install, and a line for
+  salons. Account has an install row that hides inside the app.
+- **Why (user):** asked for it after learning that "Add to Home screen" (any site, a shortcut) and "Install app"
+  (only real PWAs, with their own window and icon) differ.
+- **Where:** `components/install-button.tsx`, `lib/install.ts`, `app/welcome/page.tsx`.
+
 ### M0-V · Staff screens: tabs at the bottom with icons; cards that read at a glance (10 Dec 2026)
 - **What:** below laptop width the staff tabs are a bottom bar with an icon over each label, in thumb reach (the
   laptop rail of M0-Q stays). Each chair card on the Counter reads top to bottom: barber (initial, name, chair)
