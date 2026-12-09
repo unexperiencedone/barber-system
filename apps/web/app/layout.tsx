@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from 'next';
 import { Hind, Plus_Jakarta_Sans, Space_Grotesk } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { INSTALL_CATCHER } from '@/lib/install';
+import { INTRO_BEFORE_PAINT } from '@/lib/intro';
 import { OG, describe, tagline } from '@/lib/seo';
 import { settings } from '@/lib/settings';
 import './globals.css';
@@ -52,8 +53,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${jakarta.variable} ${grotesk.variable} ${hind.variable}`}
     >
       <head>
-        {/* the install prompt can fire before React loads; keep it for the Install button (M0-W) */}
-        <script dangerouslySetInnerHTML={{ __html: INSTALL_CATCHER }} />
+        {/* before React: pick this visit's opening film before the cover paints (M0-R), and keep an early install
+            prompt for the Install button (M0-W) */}
+        <script dangerouslySetInnerHTML={{ __html: `${INTRO_BEFORE_PAINT};${INSTALL_CATCHER}` }} />
       </head>
       <body className="min-h-dvh bg-bg text-text antialiased">
         <SerwistProvider swUrl="/serwist/sw.js">{children}</SerwistProvider>
