@@ -1,6 +1,7 @@
 {
   "name": "barber-slot-booking",
   "private": true,
+  "license": "UNLICENSED",
   "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": ">=22"
