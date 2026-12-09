@@ -26,3 +26,4 @@ export * from './authorize';
 export * from './tick';
 export * from './route';
 export * from './places';
+export * from './reach';

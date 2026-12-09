@@ -40,6 +40,7 @@ export const defaultParams = {
   pinGreenMin: 20,
   pinAmberMin: 60,
   nearbyRadiusKm: 3,
+  nearbyMaxKm: 15, // M0-U: too few salons within the radius → the nearest ones up to here still show
   nearbyCount: 5,
   rebookCount: 3,
 

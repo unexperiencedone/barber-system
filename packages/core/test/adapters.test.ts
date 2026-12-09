@@ -77,7 +77,7 @@ describe('travel (D6)', () => {
     expect(down.get('style')!.source).toBe('straight_line');
   });
 
-  it('cache: 10 min per (origin cell, shop), using the injected clock', async () => {
+  it('cache: 10 min per (origin cell, shop and its position), using the injected clock', async () => {
     let now = 0;
     const inner: TravelTimeProvider = { estimate: vi.fn(straightLineTravel().estimate) };
     const cached = cachedTravel(inner, () => now);
@@ -87,6 +87,8 @@ describe('travel (D6)', () => {
     now = 10 * 60_000 + 1;
     await cached.estimate(kakadeo, [shop]);
     expect(inner.estimate).toHaveBeenCalledTimes(2);
+    await cached.estimate(kakadeo, [{ ...shop, at: { lat: shop.at.lat + 0.01, lng: shop.at.lng } }]); // shop moved
+    expect(inner.estimate).toHaveBeenCalledTimes(3);
   });
 
   it('createTravel: no API key → straight line; with key → cached Routes', async () => {

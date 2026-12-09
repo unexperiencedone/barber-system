@@ -34,6 +34,10 @@ export interface TrackerView {
   /** When to leave home (needs the travel estimate saved at booking). */
   leaveAt: Instant | null;
   minutesUntilLeave: number | null;
+  /** Leave → arrive → chair → done, the journey bar (M0-S). At the door: leave time + travel (null without travel). */
+  arriveAt: Instant | null;
+  /** Chair free again: the live end once seated, else the predicted start + the booked length (add-ons included). */
+  doneAt: Instant;
   /** Not arrived by this → the worker moves the booking once, then no-show (M0-B). Same reference as the worker. */
   lateMoveAt: Instant;
   /** δ ≥ 15: a closer slot at the same shop, if any (M0-A). */
@@ -59,10 +63,12 @@ export function trackerView(
     services: serviceNames(s, booking),
     barberName: s.barbers.find((b) => b.id === booking.barberId)?.name ?? null,
     effectiveStart: eff,
-    delayMin: pred?.delayMin ?? 0,
+    delayMin: Math.round(pred?.delayMin ?? 0), // shown as "N min late": whole minutes; the ladder keeps the exact δ
     action: delayAction(pred?.delayMin ?? 0, p),
     leaveAt,
     minutesUntilLeave: leaveAt === null ? null : minsUntil(leaveAt, now),
+    arriveAt: leaveAt === null ? null : leaveAt + minutes(booking.travelMin!),
+    doneAt: inChair(booking) ? booking.expectedEnd : eff + (booking.expectedEnd - booking.slotStart),
     lateMoveAt: lateReference(booking, pred, now) + minutes(p.lateMoveAfterMin),
     shift: pred ? shiftOption(s, booking, pred, now, p) : null,
     queue: {
@@ -83,6 +89,12 @@ export function trackerView(
 
 // ---------------------------------------------------------------- X counter board
 
+const sessionSpan = (startedAt: Instant, endsAt: Instant, now: Instant) => ({
+  startedAt,
+  endsAt,
+  progress: endsAt <= startedAt ? 1 : Math.min(1, Math.max(0, (now - startedAt) / (endsAt - startedAt))),
+});
+
 export type LaneStatus = 'in_chair' | 'free' | 'break' | 'off';
 
 export interface LaneView {
@@ -96,6 +108,11 @@ export interface LaneView {
     services: string[];
     totalPaise: number;
     minutesLeft: number;
+    /** When the cut began and when the chair frees (the tile's progress bar and "done at"). */
+    startedAt: Instant;
+    endsAt: Instant;
+    /** How far through the cut, 0–1 (the tile's progress bar). */
+    progress: number;
     extensions: number;
     /** Watchdog chime showing: "Is {customer} still in {barber}'s chair?" */
     needsAnswer: boolean;
@@ -157,6 +174,7 @@ export function counterView(state: ShopState, now: Instant, p: Params = defaultP
             services: serviceNames(s, session),
             totalPaise: session.totalPaise,
             minutesLeft: minsUntil(freeFrom(s, barber.id, now, p), now),
+            ...sessionSpan(session.startedAt ?? session.slotStart, freeFrom(s, barber.id, now, p), now),
             extensions: session.extensions,
             needsAnswer: watchdogTick(session, now, p)?.needsAnswer ?? false,
           }

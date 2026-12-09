@@ -30,13 +30,18 @@ describe('route line', () => {
     expect(r).toEqual({
       path: [{ lat: 38.5, lng: -120.2 }],
       minutes: 10,
+      usualMinutes: null,
       distanceKm: 3.522,
+      via: null,
       traffic: [{ from: 0, to: 0, speed: 'normal' }],
+      alternatives: [],
     });
     expect(sent!.body).toMatchObject({
       travelMode: 'TWO_WHEELER',
       routingPreference: 'TRAFFIC_AWARE',
+      computeAlternativeRoutes: true,
       extraComputations: ['TRAFFIC_ON_POLYLINE'],
+      languageCode: 'en-IN',
     });
     expect(sent!.headers['X-Goog-FieldMask']).toContain('routes.travelAdvisory.speedReadingIntervals');
     expect(sent!.headers['X-Goog-Api-Key']).toBe('k');
@@ -58,6 +63,40 @@ describe('route line', () => {
     expect(
       await fetchRoute({ apiKey: 'k', fetch: boom as never }, { lat: 1, lng: 2 }, { lat: 3, lng: 4 }),
     ).toBeNull();
+  });
+
+  it('takes the road that is fastest in live traffic, with its usual time; the others become alternatives', async () => {
+    const line = '_p~iF~ps|U';
+    const fetch = async () => ({
+      ok: true,
+      json: async () => ({
+        routes: [
+          {
+            duration: '600s',
+            staticDuration: '420s',
+            distanceMeters: 2600,
+            description: 'Main Rd',
+            polyline: { encodedPolyline: line },
+          },
+          {
+            duration: '317s',
+            staticDuration: '396s',
+            distanceMeters: 2700,
+            description: ' Barsaitpur Rd ',
+            polyline: { encodedPolyline: line },
+          },
+          { duration: '481s', distanceMeters: 2988, polyline: { encodedPolyline: line } },
+          { duration: '100s', distanceMeters: 100 }, // no line: ignored
+        ],
+      }),
+    });
+    const r = await fetchRoute(
+      { apiKey: 'k', fetch: fetch as never },
+      { lat: 1, lng: 2 },
+      { lat: 3, lng: 4 },
+    );
+    expect(r).toMatchObject({ minutes: 6, usualMinutes: 7, distanceKm: 2.7, via: 'Barsaitpur Rd' });
+    expect(r!.alternatives.map((a) => a.minutes)).toEqual([9, 10]);
   });
 
   it("maps Google's speed readings onto the path (index 0 and NORMAL are omitted in JSON)", () => {

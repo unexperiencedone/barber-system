@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayCloseCheck } from '../src/dayClose';
-import { rankNearby, type NearbyShop } from '../src/nearby';
+import { nearbyArea, rankNearby, type NearbyShop } from '../src/nearby';
 import { canTransition, isTerminal } from '../src/stateMachine';
 import { minutes } from '../src/time';
 import { isPaused, watchdogTick } from '../src/watchdog';
@@ -111,9 +111,9 @@ describe('free near you (§3.5)', () => {
     expect([r[0]!.score, r[0]!.waitMin]).toEqual([20, 9]); // 19.9 → 20, 8.9 → 9
   });
 
-  it('filters by radius, drops shops with no slot, keeps top 5, tie-breaks travel then rating', () => {
+  it('drops shops past the max distance or with no slot, keeps top 5, tie-breaks travel then rating', () => {
     const shops = [
-      shop('out', 2, '16:00', 3.5),
+      shop('out', 2, '16:00', 20),
       shop('closed', 2, null),
       shop('a', 10, '16:30', 1, 4.0),
       shop('b', 10, '16:30', 1, 4.8),
@@ -121,6 +121,20 @@ describe('free near you (§3.5)', () => {
       ...['d', 'e', 'f'].map((id) => shop(id, 12, '17:00')),
     ];
     expect(rankNearby(shops, now).map((x) => x.shopId)).toEqual(['c', 'b', 'a', 'd', 'e']);
+  });
+});
+
+describe('nearbyArea (M0-U)', () => {
+  const at = (id: string, km: number) => ({ id, km });
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+  it('enough salons within 3 km: just those, nearest first', () => {
+    const shops = [at('f', 4), ...[2.5, 0.4, 1, 2, 0.9].map((k, i) => at(`s${i}`, k))];
+    expect(ids(nearbyArea(shops, (s) => s.km))).toEqual(['s1', 's4', 's2', 's3', 's0']);
+  });
+  it('too few within 3 km: the nearest ones beyond fill up to 5, never past 15 km', () => {
+    const shops = [at('near', 0.5), at('a', 3.5), at('b', 4.4), at('c', 3.9), at('far', 16)];
+    expect(ids(nearbyArea(shops, (s) => s.km))).toEqual(['near', 'a', 'c', 'b']);
+    expect(nearbyArea([at('far', 16)], (s) => s.km)).toEqual([]);
   });
 });
 

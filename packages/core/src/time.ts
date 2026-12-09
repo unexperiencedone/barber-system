@@ -54,6 +54,27 @@ export function localParts(t: Instant, timeZone: string): { date: string; weekda
 /** Opening hours as stored in shops.open_hours: { mon: [["09:00","21:00"]], ... }. */
 export type OpenHours = Partial<Record<Weekday, [string, string][]>>;
 
+/** Open now (until when), or closed (when it next opens, and how many shop-local days from today). */
+export type OpenState =
+  | { open: true; closesAt: Instant }
+  | { open: false; opensAt: Instant; inDays: number }
+  | { open: false; opensAt: null; inDays: null };
+
+/**
+ * Whether a shop is open at `t` by its opening hours, else its next opening within a week (Home lists closed salons
+ * with "Opens 8:00 AM tomorrow" instead of showing nothing, decision M0-M). A day's "24:00" is the next midnight.
+ */
+export function openState(hours: OpenHours, t: Instant, timeZone: string): OpenState {
+  for (let day = 0; day <= 7; day++) {
+    const iv = openIntervals(hours, t + minutes(day * 24 * 60), timeZone).sort((a, b) => a.start - b.start);
+    for (const { start, end } of iv) {
+      if (start <= t && t < end) return { open: true, closesAt: end };
+      if (start > t) return { open: false, opensAt: start, inDays: day };
+    }
+  }
+  return { open: false, opensAt: null, inDays: null };
+}
+
 /** The shop's open intervals on the local day that contains `t`. */
 export function openIntervals(hours: OpenHours, t: Instant, timeZone: string): Interval[] {
   const { date, weekday } = localParts(t, timeZone);

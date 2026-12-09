@@ -18,6 +18,7 @@ describe('trackerView (A2)', () => {
     ]);
     expect(v.services).toEqual(['haircut', 'beard']);
     expect(v.barberName).toBe('raju');
+    expect([hhmm(v.arriveAt!), hhmm(v.doneAt)]).toEqual(['16:47', '17:25']); // journey bar
   });
 
   it('running late: delay, ladder action and a later leave time; null travel → no leave time', () => {
@@ -34,7 +35,15 @@ describe('trackerView (A2)', () => {
       null,
       null,
     ]);
+    expect([v.arriveAt, hhmm(v.doneAt)]).toEqual([null, '16:55']); // done moves with the delay: 16:30 + 25 min
     expect(trackerView(s, 'nope', at('16:00'))).toBeNull();
+  });
+
+  it('delay is shown in whole minutes', () => {
+    const b = { ...booking({ barberId: 'raju', start: '16:20', min: 25 }), anyBarber: false };
+    const s = shopState({ barbers: ['raju'], bookings: [b] });
+    // chair free, slot passed: the earliest start is now, 16:30:20 → 10 min 20 s late → 10
+    expect(trackerView(s, b.id, at('16:30') + 20_000)!.delayMin).toBe(10);
   });
 
   it('queue: who is in the chair and how many wait before you, without naming them', () => {
@@ -57,10 +66,9 @@ describe('trackerView (A2)', () => {
 
   it('a booking already in the chair has no prediction and no shift', () => {
     const b = inChairSince({ barberId: 'raju', start: '15:40', end: '16:30' });
-    expect(trackerView(shopState({ bookings: [b] }), b.id, at('16:00'))).toMatchObject({
-      delayMin: 0,
-      shift: null,
-    });
+    const v = trackerView(shopState({ bookings: [b] }), b.id, at('16:00'))!;
+    expect(v).toMatchObject({ delayMin: 0, shift: null });
+    expect(hhmm(v.doneAt)).toBe('16:30'); // seated: the live end
   });
 });
 
@@ -94,6 +102,8 @@ describe('counterView (X lane tiles)', () => {
       ['sohan', 'off'],
     ]);
     expect(v.lanes[0]!.session).toMatchObject({ customerName: 'Rahul', minutesLeft: 8, needsAnswer: false });
+    const { startedAt, endsAt, progress } = v.lanes[0]!.session!;
+    expect([startedAt, endsAt, progress]).toEqual([at('15:40'), at('16:08'), 20 / 28]); // 20 of 28 min done
     expect(v.lanes[1]!.next).toMatchObject({ customerName: 'Amit', start: at('16:20'), arrived: true });
     expect(v.lanes[2]!.backInMin).toBe(12);
     expect(v.upcoming.map((u) => [u.customerName, u.barberName])).toEqual([['Amit', 'vikash']]);

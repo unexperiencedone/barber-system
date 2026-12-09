@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { atLocal, ceilStep, ceilToGrid, localParts, openIntervals, overlaps, tzOffsetMin } from '../src/time';
+import {
+  atLocal,
+  ceilStep,
+  ceilToGrid,
+  localParts,
+  openIntervals,
+  openState,
+  overlaps,
+  tzOffsetMin,
+  type OpenHours,
+} from '../src/time';
 import { at, hhmm, TZ } from './fixtures';
 
 describe('time', () => {
@@ -51,5 +61,27 @@ describe('time', () => {
   it('overlaps uses half-open intervals', () => {
     expect(overlaps({ start: 0, end: 10 }, { start: 10, end: 20 })).toBe(false);
     expect(overlaps({ start: 0, end: 11 }, { start: 10, end: 20 })).toBe(true);
+  });
+
+  it('openState: open until closing, else the next opening and how many days away', () => {
+    const hours: OpenHours = { tue: [['09:00', '21:00']], wed: [['10:00', '20:00']] };
+    const open = openState(hours, at('10:00'), TZ);
+    expect(open.open && hhmm(open.closesAt)).toBe('21:00');
+    const night = openState(hours, at('22:20'), TZ); // Tue 22:20 → Wed 10:00
+    expect(night.open).toBe(false);
+    expect(!night.open && night.inDays).toBe(1);
+    expect(!night.open && night.opensAt !== null && hhmm(night.opensAt)).toBe('10:00');
+    const morning = openState(hours, at('07:00'), TZ); // before opening today
+    expect(!morning.open && morning.inDays).toBe(0);
+    expect(openState({}, at('10:00'), TZ)).toEqual({ open: false, opensAt: null, inDays: null });
+  });
+
+  it('openState: a 24-hour shop is always open and closes at midnight', () => {
+    const allDay = Object.fromEntries(
+      ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map((d) => [d, [['00:00', '24:00']]]),
+    ) as OpenHours;
+    const s = openState(allDay, at('23:30'), TZ);
+    expect(s.open).toBe(true);
+    expect(s.open && new Date(s.closesAt).toISOString()).toBe('2026-12-01T18:30:00.000Z'); // 00:00 IST Wed
   });
 });

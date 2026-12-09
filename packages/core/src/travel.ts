@@ -124,7 +124,9 @@ export function cachedTravel(
   const cell = (x: number) => Math.round(x / p.travelCacheCellDeg);
   return {
     async estimate(origin, destinations) {
-      const key = (d: Destination) => `${cell(origin.lat)}:${cell(origin.lng)}:${d.id}`;
+      // the destination's position is in the key too, so a salon that moves isn't served its old road time
+      const key = (d: Destination) =>
+        `${cell(origin.lat)}:${cell(origin.lng)}:${d.id}@${d.at.lat},${d.at.lng}`;
       const t = now();
       const missing = destinations.filter((d) => !((cache.get(key(d))?.expires ?? 0) > t));
       if (missing.length) {
