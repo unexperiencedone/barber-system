@@ -2,8 +2,9 @@ import { contrastRatio, TEXT_PAIRS, AA_BODY } from '@barber/ui/tokens';
 import { tokens } from '@/lib/tokens';
 import { Button, Card, CountdownRing, StatusBadge } from '@barber/ui';
 import { notFound } from 'next/navigation';
+import { PRIVATE } from '@/lib/seo';
 
-export const metadata = { title: 'Tokens' };
+export const metadata = { ...PRIVATE, title: 'Tokens' }; // never in search (M0-X)
 
 /** Every colour token, live from tokens.css, with its contrast pairs. Edit tokens.css and this page changes. */
 export default function Tokens() {

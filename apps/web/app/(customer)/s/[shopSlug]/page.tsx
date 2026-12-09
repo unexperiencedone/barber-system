@@ -1,3 +1,4 @@
+import { HOME } from '@/lib/routes';
 import { channels, localParts, openState, type Weekday } from '@barber/core';
 import { cn } from '@barber/ui';
 import { ChevronDown, Clock, MapPin, Navigation, Star } from 'lucide-react';
@@ -13,8 +14,38 @@ import { clock, dayHours, dayName, km } from '@/lib/format';
 import { serverNow } from '@/lib/now';
 import { DEFAULT_TILE } from '@/lib/settings';
 import { supabaseServer } from '@/lib/supabase/server';
+import { JsonLd, OG, PRIVATE, isSample, salonLd } from '@/lib/seo';
+import type { Metadata } from 'next';
 
 const WEEK: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+/** Search (M0-X): "Style Point Salon · SalonChalo", its address in the snippet, its photo in link previews. */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ shopSlug: string }>;
+}): Promise<Metadata> {
+  const { shopSlug } = await params;
+  const { data: shop } = await (
+    await supabaseServer()
+  )
+    .from('shops')
+    .select('id, name, address, photos')
+    .eq('slug', shopSlug)
+    .maybeSingle();
+  if (!shop) return PRIVATE;
+  const path = `/s/${shopSlug}`;
+  const description = copy.shop.seo(shop.name, shop.address);
+  const images = shop.photos.slice(0, 1).map((url) => ({ url, alt: shop.name }));
+  return {
+    ...(isSample(shop.id) && PRIVATE), // made-up sample salons stay out of search
+    title: shop.name,
+    description,
+    alternates: { canonical: path },
+    openGraph: { ...OG, url: path, title: shop.name, description, ...(images.length > 0 && { images }) },
+    twitter: { title: shop.name, description },
+  };
+}
 
 /**
  * C2 salon page, from the user's sketch (1 Dec 2026): photo slideshow, opening and closing time, rate list, Book.
@@ -46,8 +77,9 @@ export default async function Shop({
   return (
     <main className="mx-auto max-w-md px-4 pb-28 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-x-10 lg:px-6 lg:pb-12">
       <LiveRefresh channels={[channels.shop(info.id)]} />
+      {!isSample(info.id) && <JsonLd data={salonLd(info)} />}
       <div className="lg:col-span-2">
-        <StackBar back="/" title={copy.shop.title} />
+        <StackBar back={HOME} title={copy.shop.title} />
       </div>
       <div className="lg:sticky lg:top-24">
         <PhotoSlideshow photos={info.photos} name={info.name} />

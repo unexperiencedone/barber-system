@@ -1,3 +1,4 @@
+import { HOME } from '@/lib/routes';
 import { cn } from '@barber/ui';
 import { Check, SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
@@ -37,7 +38,7 @@ export function FilterChips({ tile, on }: { tile: string; on: Set<Filter> }) {
     if (next.has(f)) next.delete(f);
     else next.add(f);
     const list = FILTERS.filter((x) => next.has(x)).join(',');
-    return `/?tile=${tile}${list ? `&f=${list}` : ''}`;
+    return `${HOME}?tile=${tile}${list ? `&f=${list}` : ''}`;
   };
   return (
     <nav aria-label={copy.filters.label} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">

@@ -1,5 +1,6 @@
 'use client';
 
+import { HOME } from '@/lib/routes';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -45,7 +46,7 @@ export function MotionPreview() {
               sessionStorage.removeItem('sc_intro');
               localStorage.removeItem('sc_guided');
               document.documentElement.dataset.intro = 'guide'; // the pre-paint script only runs on a full load
-              router.push('/');
+              router.push(HOME);
             }}
           >
             Replay first-visit guide on Home

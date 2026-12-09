@@ -30,8 +30,9 @@ import { clock, rupees } from '@/lib/format';
 import { serverNow } from '@/lib/now';
 import { DEFAULT_TILE, settings } from '@/lib/settings';
 import { supabaseServer } from '@/lib/supabase/server';
+import { PRIVATE } from '@/lib/seo';
 
-export const metadata = { title: 'Book' };
+export const metadata = { ...PRIVATE, title: 'Book' }; // never in search (M0-X)
 
 type Query = {
   tile?: string;

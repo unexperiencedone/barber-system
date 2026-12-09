@@ -1,3 +1,4 @@
+import { HOME } from '@/lib/routes';
 import { SectionLabel } from '@barber/ui';
 import Link from 'next/link';
 import { LegalLinks } from '@/components/legal-page';
@@ -5,8 +6,9 @@ import { DemoSignIn, GoogleSignIn, PhoneOtpSignIn } from '@/components/sign-in';
 import { copy } from '@/lib/copy';
 import { loginHref } from '@/lib/login';
 import { settings } from '@/lib/settings';
+import { PRIVATE } from '@/lib/seo';
 
-export const metadata = { title: 'Sign in' };
+export const metadata = { ...PRIVATE, title: 'Sign in' }; // never in search (M0-X)
 
 // Staff without a `next` go to their own dashboard (/staff picks it by role).
 const safeNext = (n: unknown, fallback: string) =>
@@ -19,7 +21,7 @@ export default async function Login({
 }) {
   const { next, as, mode } = await searchParams;
   const customer = as === 'customer';
-  const to = safeNext(next, customer ? '/' : '/staff');
+  const to = safeNext(next, customer ? HOME : '/staff');
   const signUp = customer && mode === 'signup'; // Google makes the account on first use: same button, other words
   return (
     <main className="mx-auto max-w-md space-y-6 p-4">

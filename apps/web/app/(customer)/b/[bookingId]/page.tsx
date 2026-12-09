@@ -1,3 +1,4 @@
+import { HOME } from '@/lib/routes';
 import { channels, routeTone, timeToLeave } from '@barber/core';
 import { cn } from '@barber/ui';
 import { ArrowLeft, Bike, CalendarPlus, ChevronRight, Navigation, Store } from 'lucide-react';
@@ -23,8 +24,9 @@ import { origin as getOrigin } from '@/lib/origin';
 import { settings } from '@/lib/settings';
 import { supabaseServer } from '@/lib/supabase/server';
 import { cancelBooking, checkIn } from './actions';
+import { PRIVATE } from '@/lib/seo';
 
-export const metadata = { title: 'Your booking' };
+export const metadata = { ...PRIVATE, title: 'Your booking' }; // never in search (M0-X)
 
 const STEP = { confirmed: 0, arrived: 1, in_service: 2, completed: 3 } as const;
 const FINISHED = ['completed', 'cancelled', 'no_show'];
@@ -128,7 +130,7 @@ export default async function Tracker({
         <div className="pointer-events-auto mx-auto max-w-md space-y-2.5 px-4 pt-4">
           <div className="flex items-center justify-between gap-2">
             <Link
-              href="/"
+              href={HOME}
               aria-label={copy.back}
               className="glass flex size-tap items-center justify-center rounded-pill shadow-card"
             >

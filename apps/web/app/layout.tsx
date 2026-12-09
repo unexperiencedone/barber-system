@@ -3,6 +3,8 @@ import { tokens } from '@/lib/tokens';
 import type { Metadata, Viewport } from 'next';
 import { Hind, Plus_Jakarta_Sans, Space_Grotesk } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { INSTALL_CATCHER } from '@/lib/install';
+import { OG, describe, tagline } from '@/lib/seo';
 import { settings } from '@/lib/settings';
 import './globals.css';
 
@@ -19,10 +21,16 @@ const grotesk = Space_Grotesk({
 });
 const hind = Hind({ weight: ['400', '600', '700'], subsets: ['devanagari'], variable: '--font-hind' }); // हिन्दी glyphs
 
+// Every page: the site's name and look in search results and link previews (M0-X). Pages add their own canonical.
 export const metadata: Metadata = {
+  metadataBase: new URL(settings.siteUrl),
   applicationName: settings.appName,
-  title: { default: settings.appName, template: `%s · ${settings.appName}` },
-  description: 'Book a barber slot near you and know exactly when to leave.',
+  title: { default: `${settings.appName} · ${tagline}`, template: `%s · ${settings.appName}` },
+  description: describe,
+  openGraph: OG,
+  twitter: { card: 'summary_large_image' },
+  robots: { index: true, follow: true, googleBot: { 'max-image-preview': 'large', 'max-snippet': -1 } },
+  ...(settings.googleVerification && { verification: { google: settings.googleVerification } }),
   appleWebApp: { capable: true, title: settings.appName, statusBarStyle: 'default' },
   formatDetection: { telephone: false },
   icons: { icon: '/icons/64', apple: '/icons/180' },
@@ -43,6 +51,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning // the intro's pre-paint script may set data-intro
       className={`${jakarta.variable} ${grotesk.variable} ${hind.variable}`}
     >
+      <head>
+        {/* the install prompt can fire before React loads; keep it for the Install button (M0-W) */}
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_CATCHER }} />
+      </head>
       <body className="min-h-dvh bg-bg text-text antialiased">
         <SerwistProvider swUrl="/serwist/sw.js">{children}</SerwistProvider>
       </body>

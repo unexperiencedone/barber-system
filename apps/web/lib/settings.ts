@@ -14,8 +14,15 @@ export const settings = {
   // Google OAuth web client id (public, not a secret): our own Google button. Server-side only; pages pass it down.
   googleClientId:
     process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || process.env.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID || '',
-  // public address of the app, for links that leave it (calendar entries); set it once there is a domain
-  siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, ''),
+  // public address of the app: canonical links, sitemap, calendar entries. Vercel's production domain if unset (M0-X)
+  siteUrl: (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}`
+      : 'http://localhost:3000')
+  ).replace(/\/$/, ''),
+  // Google Search Console's HTML-tag check (the content="…" value); empty = no tag
+  googleVerification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || '',
   supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || '', // shown on /privacy and /terms
   demoLogin: process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true' && process.env.NODE_ENV !== 'production',
   defaultLocation: {

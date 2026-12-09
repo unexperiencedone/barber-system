@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Avatar } from '@/components/account-button';
+import { InstallRow } from '@/components/install-button';
 import { Label } from '@/components/kit';
 import { LegalLinks } from '@/components/legal-page';
 import { SignOut } from '@/components/sign-in';
@@ -8,8 +9,9 @@ import { me } from '@/lib/data';
 import { loginHref } from '@/lib/login';
 import { settings } from '@/lib/settings';
 import { supabaseServer } from '@/lib/supabase/server';
+import { PRIVATE } from '@/lib/seo';
 
-export const metadata = { title: 'Account' };
+export const metadata = { ...PRIVATE, title: 'Account' }; // never in search (M0-X)
 
 /** Settings for the undecided choices (kickoff brief): shown read-only until Milestone 1 makes them editable. */
 const ROWS = [
@@ -59,6 +61,7 @@ export default async function Account() {
           ))}
         </dl>
       </section>
+      <InstallRow />
       <p className="text-sm text-text-muted">
         Shop staff?{' '}
         <Link href={person ? '/staff' : '/login'} className="font-semibold text-primary">

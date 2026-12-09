@@ -2,8 +2,12 @@ import type { ReactNode } from 'react';
 import { NotAllowed } from '@/components/not-allowed';
 import { StaffNav } from '@/components/staff-nav';
 import { currentActor } from '@/lib/access';
+import { PRIVATE } from '@/lib/seo';
 
 /** Every shop screen: staff of this shop (or super admin) only. Each page then checks its own privilege. */
+/** Staff and admin screens: never in search (M0-X). */
+export const metadata = PRIVATE;
+
 export default async function ShopLayout({
   children,
   params,

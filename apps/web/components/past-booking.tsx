@@ -3,6 +3,7 @@
  * flight-details screen: photo hero with the place's name, one main action (Book this again), a one-line status,
  * then a "visit pass" card: token tag, start ──✂ minutes── end, status pills, a dashed divider, services | barber.
  */
+import { HOME } from '@/lib/routes';
 import { ArrowLeft, ChevronRight, CircleCheck, MapPin, Scissors, Store } from 'lucide-react';
 import Link from 'next/link';
 import { tileFor, type pastBooking } from '@/lib/data';
@@ -56,7 +57,7 @@ export function PastBooking({ b }: { b: Past }) {
         />
         <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-board/40 via-board/10 to-board" />
         <div className="absolute inset-x-0 top-0 flex items-center justify-between p-4">
-          <Link href="/" aria-label={copy.back} className={round}>
+          <Link href={HOME} aria-label={copy.back} className={round}>
             <ArrowLeft aria-hidden className="size-5" />
           </Link>
           {b.shop?.slug && <ShareButton title={b.shop.name} path={`/s/${b.shop.slug}`} className={round} />}

@@ -34,7 +34,7 @@ self.addEventListener('push', (event) => {
       tag: m.tag,
       icon: '/icons/192',
       badge: '/icons/192',
-      data: { url: m.url ?? '/' },
+      data: { url: m.url ?? '/home' },
     }),
   );
 });

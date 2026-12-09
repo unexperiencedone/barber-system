@@ -1,3 +1,4 @@
+import { HOME } from '@/lib/routes';
 import { channels, pinState, reachRing } from '@barber/core';
 import { ArrowRight, Bike, CornerUpRight, Hourglass, Moon, Scissors, Search, Star } from 'lucide-react';
 import Link from 'next/link';
@@ -29,6 +30,9 @@ import {
 import { clock, dayName, km, rupees } from '@/lib/format';
 import { serverNow } from '@/lib/now';
 import { supabaseServer } from '@/lib/supabase/server';
+import { OG, describe, tagline } from '@/lib/seo';
+import { settings } from '@/lib/settings';
+import type { Metadata } from 'next';
 
 const OTHERS_SHOWN = 8; // the rest are one tap away on the Maps tab
 /** Desktop full-bleed map (M0-S): what the floating list panel (and the journey bar, when booked) cover, in px. */
@@ -45,6 +49,14 @@ const dayFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short'
  * Then "Other salons nearby": salons Google lists that aren't on SalonChalo, nearest first (directions only).
  * Before booking, times are clock times ("Leave 3:44 → arrive 3:50"), refreshed live; countdowns only after booking.
  */
+/** The app's Home (M0-Y: the landing page is `/`): ranked salons near you, the live booking, the map. */
+export const metadata: Metadata = {
+  title: 'Salons near you',
+  description: describe,
+  alternates: { canonical: HOME },
+  openGraph: { ...OG, url: HOME, title: `Salons near you · ${settings.appName}` },
+};
+
 export default async function Home({
   searchParams,
 }: {
@@ -300,6 +312,9 @@ export default async function Home({
   return (
     <main className="mx-auto max-w-md p-4 lg:fixed lg:inset-x-0 lg:top-16 lg:bottom-0 lg:max-w-none lg:p-0">
       <PinLink />
+      <h1 className="sr-only">
+        {settings.appName}: {tagline}
+      </h1>
       <div className="space-y-5 lg:absolute lg:inset-y-4 lg:left-4 lg:z-20 lg:w-[33rem] lg:overflow-y-auto lg:overscroll-contain lg:rounded-hero lg:bg-surface lg:p-5 lg:shadow-float lg:no-scrollbar">
         <LiveRefresh
           channels={[
@@ -357,7 +372,7 @@ export default async function Home({
           {filtered && fastest.length + notNow.length === 0 && (
             <p className="rounded-card bg-surface-low p-4 text-center text-sm text-text-muted">
               {copy.filters.none}{' '}
-              <Link href={`/?tile=${tile}`} className="font-bold text-primary">
+              <Link href={`${HOME}?tile=${tile}`} className="font-bold text-primary">
                 {copy.filters.clear}
               </Link>
             </p>

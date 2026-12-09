@@ -1,3 +1,4 @@
+import { HOME } from '@/lib/routes';
 import { tokens } from '@/lib/tokens';
 import type { MetadataRoute } from 'next';
 import { settings } from '@/lib/settings';
@@ -8,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: settings.appName,
     short_name: settings.appName,
     description: 'Barber slot booking',
-    start_url: '/',
+    start_url: HOME, // the installed app opens on the app, not the landing page (M0-Y)
     display: 'standalone',
     orientation: 'portrait',
     theme_color: t.primary,

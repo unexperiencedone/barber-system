@@ -1,6 +1,7 @@
 import { WifiOff } from 'lucide-react';
+import { PRIVATE } from '@/lib/seo';
 
-export const metadata = { title: 'Offline' };
+export const metadata = { ...PRIVATE, title: 'Offline' }; // never in search (M0-X)
 
 export default function Offline() {
   return (

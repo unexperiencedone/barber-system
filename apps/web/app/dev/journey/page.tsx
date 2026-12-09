@@ -2,8 +2,9 @@ import type { Booking, TrackerView } from '@barber/core';
 import { notFound } from 'next/navigation';
 import { JourneyBar } from '@/components/journey-bar';
 import { serverNow } from '@/lib/now';
+import { PRIVATE } from '@/lib/seo';
 
-export const metadata = { title: 'Journey bar' };
+export const metadata = { ...PRIVATE, title: 'Journey bar' }; // never in search (M0-X)
 
 const MIN = 60_000;
 const info = {

@@ -8,8 +8,13 @@ import { clock, km, rupees } from '@/lib/format';
 import { serverNow } from '@/lib/now';
 import { DEFAULT_TILE, SERVICE_TILES } from '@/lib/settings';
 import { supabaseServer } from '@/lib/supabase/server';
+import { page } from '@/lib/seo';
 
-export const metadata = { title: 'Salons on the map' };
+export const metadata = page(
+  '/map',
+  'Salons on the map',
+  'Every barber and salon near you on one map, with the next free chair and the ride time to each.',
+);
 
 /** Laptops (M0-T): the switch and service chips float top left, so framing keeps pins below them. */
 const FLOAT_INSET = { top: 96, right: 24, bottom: 24, left: 24 };

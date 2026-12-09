@@ -16,6 +16,8 @@ const nextConfig = {
   images: { remotePatterns: [{ protocol: 'https', hostname: 'lh3.googleusercontent.com' }] },
   // lib/tokens.ts reads this one file at runtime (manifest, theme-color, icon): ship it with the server.
   outputFileTracingIncludes: { '/**': ['../../packages/ui/tokens.css'] },
+  // the landing page moved from /welcome to the front page (M0-Y)
+  redirects: async () => [{ source: '/welcome', destination: '/', permanent: true }],
 };
 
 export default withSerwist(nextConfig);

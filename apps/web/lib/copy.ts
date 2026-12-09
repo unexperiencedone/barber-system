@@ -96,6 +96,8 @@ export const copy = {
   },
   shop: {
     title: 'Salon details',
+    seo: (name: string, address: string) =>
+      `Book ${name}, ${address}. See the next free chair, today's queue and opening hours, and know when to leave.`,
     liveQueue: 'Live queue',
     autoRefresh: 'Auto-refresh',
     nextFree: (t: string) => `Next free: ${t}`,
@@ -339,6 +341,67 @@ export const copy = {
   },
   back: 'Back',
   account: 'Account',
+  /** The install button (M0-W): Chrome's real prompt where it exists, steps where it doesn't. */
+  install: {
+    cta: (app: string) => `Install ${app}`,
+    open: (app: string) => `Open ${app}`,
+    openShort: 'Open app',
+    done: 'Installed. Open it from your home screen.',
+    free: 'Free · no app store',
+    iosTitle: 'Add it to your iPhone',
+    ios: [
+      { k: 'share', t: 'Tap Share in Safari’s bar' },
+      { k: 'add', t: 'Choose “Add to Home Screen”' },
+      { k: 'ok', t: 'Tap Add. It opens full-screen, like an app' },
+    ],
+    otherTitle: 'Install from your browser',
+    other: [
+      { k: 'menu', t: 'Open the browser menu (⋮ or ⋯)' },
+      { k: 'add', t: 'Choose “Install app” or “Add to Home screen”' },
+      { k: 'ok', t: 'Confirm. It gets its own icon and window' },
+    ],
+    close: 'Close',
+    row: 'Install the app',
+    rowHint: 'Its own icon, full-screen, opens fast',
+    about: (app: string) => `What is ${app}?`,
+  },
+  /** The landing page `/` (M0-W, M0-Y): what SalonChalo does, in the words of the app itself. */
+  landing: {
+    title: 'Get the app',
+    h1: 'The next free chair near you, and when to leave.',
+    lead: 'SalonChalo ranks salons by when you’ll actually be in the chair: your ride plus their real queue, live. Book in a few taps; we tell you when to set off.',
+    openWeb: 'Open in your browser',
+    demo: {
+      label: 'Fastest + nearest',
+      shop: 'Style Point Salon',
+      meta: '1.3 km · 6 min ride',
+      seat: 'In the chair',
+      leave: 'Leave by',
+      wait: '3 min wait',
+    },
+    stepsTitle: 'How it works',
+    steps: [
+      { h: 'Find', p: 'Every salon near you, ranked by minutes until you’re seated, not just by distance.' },
+      { h: 'Book', p: 'Pick your services and a slot that really exists. Sign in with Google to confirm.' },
+      { h: 'Go', p: 'A live timeline tells you when to leave, and moves if the shop runs late.' },
+    ],
+    whyTitle: 'Why SalonChalo',
+    why: [
+      {
+        h: 'Times that move with the shop',
+        p: 'If a cut runs over, your slot and your “leave by” update on their own.',
+      },
+      { h: 'No calling ahead', p: 'See the free chairs and the queue before you step out.' },
+      { h: 'Works on any phone', p: 'Installs from the browser in seconds. No app store, no big download.' },
+    ],
+    installTitle: 'Put it on your home screen',
+    installLead: 'One tap on Android and computers; two on iPhone.',
+    shopsTitle: 'Run a salon?',
+    shopsLead:
+      'The Counter Board runs your day on any tablet or phone: every chair, walk-ins, check-ins and Paid UPI / Paid cash in one tap. Barbers see their work, never the money.',
+    shopsCta: 'Staff sign in',
+    shopsContact: (email: string) => `Want SalonChalo at your salon? Write to ${email}`,
+  },
   /** Staff screens (Counter, My day, Dashboard): plain words a barber reads in a glance (M0-V). */
   lane: {
     inChair: 'Busy',

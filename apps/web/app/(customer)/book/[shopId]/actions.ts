@@ -4,6 +4,7 @@
  * step 3 → `confirmBooking` (shop lock → core `book` re-checks feasibility → one transaction; the exclusion
  * constraint is the last guard). Times and the barber always come from core, never from the form.
  */
+import { HOME } from '@/lib/routes';
 import { holdBarber } from '@barber/core';
 import { loadShopState } from '@barber/db';
 import { cookies } from 'next/headers';
@@ -43,7 +44,7 @@ const stepUrl = (p: SlotPick, step: number, extra = '') =>
 /** Step 2 → 3: hold the picked start for 2 minutes on the barber core would assign. */
 export async function holdSlot(form: FormData) {
   const pick = readPick(form);
-  if (!pick) redirect('/');
+  if (!pick) redirect(HOME);
   const now = serverNow();
   const holder = await visitorId();
   const state = await commandState(pick.shopId, now);
@@ -63,7 +64,7 @@ export async function holdSlot(form: FormData) {
 /** Step 3: confirm. Signed in (Google) only; a lost race sends the customer back to pick again. */
 export async function confirmBooking(form: FormData) {
   const pick = readPick(form);
-  if (!pick) redirect('/');
+  if (!pick) redirect(HOME);
   const { data: auth } = await (await supabaseServer()).auth.getUser();
   const user = auth.user;
   if (!user) redirect(stepUrl(pick, 3));

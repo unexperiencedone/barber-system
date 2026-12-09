@@ -1,3 +1,4 @@
+import { HOME } from '@/lib/routes';
 import { cn } from '@barber/ui';
 import { List, Map as MapIcon } from 'lucide-react';
 import Link from 'next/link';
@@ -16,7 +17,7 @@ export function ViewSwitch({ view, tile }: { view: 'list' | 'map'; tile: string 
   return (
     <nav aria-label={copy.home.view} className="flex rounded-pill bg-surface-high p-1">
       <Link
-        href={`/?tile=${tile}`}
+        href={`${HOME}?tile=${tile}`}
         aria-current={view === 'list' ? 'page' : undefined}
         className={item(view === 'list')}
       >

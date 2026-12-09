@@ -6,8 +6,9 @@ import { ShopPhoto } from '@/components/shop-photo';
 import { copy } from '@/lib/copy';
 import { clock, rupees } from '@/lib/format';
 import { supabaseServer } from '@/lib/supabase/server';
+import { PRIVATE } from '@/lib/seo';
 
-export const metadata = { title: 'Bookings' };
+export const metadata = { ...PRIVATE, title: 'Bookings' }; // never in search (M0-X)
 
 type Status = 'confirmed' | 'arrived' | 'in_service' | 'completed' | 'cancelled' | 'no_show';
 const NOW: Status[] = ['arrived', 'in_service'];
