@@ -1,5 +1,6 @@
 /** All user-facing text in one place, keyed, so Hinglish / हिन्दी can be added without touching screens. */
 export const copy = {
+  loading: 'Loading…',
   whatToday: 'What would you like done today?',
   search: 'Search salon or service',
   bestForYou: 'Best for you',
@@ -378,7 +379,31 @@ export const copy = {
       seat: 'In the chair',
       leave: 'Leave by',
       wait: '3 min wait',
+      you: 'You',
+      ride: '6 min ride',
     },
+    /** made-up salons and times for the pictures on the landing page */
+    art: {
+      seatedIn: 'Seated in',
+      find: [
+        { name: 'Style Point', min: 17 },
+        { name: 'Looks Unisex', min: 26 },
+        { name: 'Royal Hair', min: 41 },
+      ],
+      min: (m: number) => `${m} min`,
+      slots: 'Free slots today',
+      late: (m: number) => `Shop running ${m} min late`,
+      leaveNow: (time: string) => `Leave by ${time}`,
+      board: 'Counter Board',
+      chairs: [
+        { name: 'Raju', left: 12, done: 70 },
+        { name: 'Imran', left: null, done: 0 },
+        { name: 'Vikas', left: 28, done: 35 },
+      ],
+    },
+    liveTitle: 'One line from your door to the chair',
+    liveLead:
+      'Leave, arrive, in the chair, done. Every time on it moves with the shop, so you walk in when your barber is ready, not before.',
     stepsTitle: 'How it works',
     steps: [
       { h: 'Find', p: 'Every salon near you, ranked by minutes until you’re seated, not just by distance.' },
