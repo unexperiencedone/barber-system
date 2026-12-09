@@ -17,7 +17,7 @@ export default async function ShopLayout({
   return (
     <>
       <StaffNav shopId={shopId} actor={actor} />
-      {children}
+      <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-24">{children}</div>
     </>
   );
 }

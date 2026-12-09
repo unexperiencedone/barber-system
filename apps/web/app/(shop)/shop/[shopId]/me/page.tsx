@@ -1,5 +1,9 @@
-import { barberDayView, channels } from '@barber/core';
-import { Button, Card, SectionLabel, StatusBadge } from '@barber/ui';
+import { barberDayView, can, channels } from '@barber/core';
+import { Button, SectionLabel } from '@barber/ui';
+import { CalendarCheck, CheckCircle2, Coffee, Scissors, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { CounterActions } from '@/components/counter/counter-actions';
+import { LaneTile } from '@/components/counter/lane-tile';
 import { redirect } from 'next/navigation';
 import { LiveRefresh } from '@/components/live-refresh';
 import { copy } from '@/lib/copy';
@@ -11,7 +15,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 
 export const metadata = { title: 'My day' };
 
-/** Barber dashboard: my chair now, who is next, and the work I did today. No money (M0-F). */
+/** Barber dashboard: my chair (the Counter's card), who is next, and the work I did today. No money (M0-F, M0-V). */
 export default async function MyDay({ params }: { params: Promise<{ shopId: string }> }) {
   const { shopId } = await params;
   const actor = (await currentActor(shopId))!;
@@ -21,72 +25,83 @@ export default async function MyDay({ params }: { params: Promise<{ shopId: stri
   const v = day && barberDayView(day.state, actor.barberId, now);
   if (!day || !v) redirect('/staff');
   const tz = day.info.timezone;
-  const s = v.lane.session;
   return (
-    <main className="mx-auto max-w-md space-y-5 p-4">
-      <LiveRefresh channels={[channels.shop(shopId)]} />
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">
-          {v.lane.chairNo !== null && <span className="text-text-muted">Chair {v.lane.chairNo} · </span>}
-          {v.lane.name}
-        </h1>
-        <StatusBadge
-          tone={v.lane.status === 'free' ? 'ok' : v.lane.status === 'in_chair' ? 'warn' : 'neutral'}
-        >
-          {copy.lane[v.lane.status === 'in_chair' ? 'inChair' : v.lane.status]}
-        </StatusBadge>
-      </header>
+    <CounterActions shopId={shopId}>
+      <main className="mx-auto max-w-5xl space-y-5 p-4 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0 lg:p-6">
+        <LiveRefresh channels={[channels.shop(shopId)]} />
+        <div className="space-y-4">
+          <LaneTile
+            className="animate-rise"
+            lane={v.lane}
+            timeZone={tz}
+            canAct={can(actor, 'lane.act', { barberId: v.lane.barberId })}
+            showMoney={false}
+          />
+          {/* Wired to core commands in Milestone 1. */}
+          <Button variant="secondary" size="counter" className="w-full">
+            <Coffee aria-hidden className="size-5" />
+            {v.lane.status === 'break' ? copy.staff.endBreak : copy.staff.takeBreak}
+          </Button>
+        </div>
 
-      {s && (
-        <Card className="space-y-1">
-          <p className="font-semibold">{s.customerName || 'Customer'}</p>
-          <p className="text-sm text-text-muted">{s.services.join(' + ')}</p>
-          <p className="text-3xl font-extrabold tabular-nums">{copy.lane.minLeft(s.minutesLeft)}</p>
-        </Card>
-      )}
-      {v.lane.billingPending.map((b) => (
-        <Card key={b.bookingId} className="bg-warn-bg text-warn">
-          {b.customerName || 'Customer'}: payment not logged yet
-        </Card>
-      ))}
+        <div className="space-y-5">
+          <section className="space-y-2">
+            <SectionLabel>{copy.staff.nextForMe}</SectionLabel>
+            {v.queue.length === 0 ? (
+              <Empty icon={CalendarCheck}>{copy.lane.noOne}</Empty>
+            ) : (
+              <ol className="divide-y rounded-card border bg-surface">
+                {v.queue.map((q, i) => (
+                  <li key={q.bookingId} className="flex min-h-tap-counter items-center gap-3 px-4 py-2">
+                    <span className="w-20 shrink-0 font-bold tabular-nums">{clock(q.start, tz)}</span>
+                    <span className="min-w-0 flex-1">
+                      <strong className="block truncate">{q.customerName || copy.lane.customer}</strong>
+                      <span className="block truncate text-sm text-text-muted">{q.services.join(' + ')}</span>
+                    </span>
+                    {i === 0 && (
+                      <span className="shrink-0 rounded-pill bg-ok-bg px-2.5 py-1 text-sm font-semibold text-ok">
+                        {copy.lane.next}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
 
-      {/* Wired to core commands in Milestone 1. */}
-      <Button variant="secondary" size="counter" className="w-full">
-        {v.lane.status === 'break' ? 'End break' : 'Take a break'}
-      </Button>
+          <section className="space-y-2">
+            <SectionLabel>{copy.staff.myWork(v.done.length)}</SectionLabel>
+            {v.done.length === 0 ? (
+              <Empty icon={Scissors}>{copy.staff.noWork}</Empty>
+            ) : (
+              <ul className="divide-y rounded-card border bg-surface">
+                {v.done.map((d) => (
+                  <li key={d.bookingId} className="flex min-h-tap items-center gap-3 px-4 py-2">
+                    <CheckCircle2 aria-hidden className="size-5 shrink-0 text-ok" />
+                    <span className="min-w-0 flex-1">
+                      <strong>{d.customerName || copy.lane.customer}</strong>
+                      <span className="text-text-muted"> · {d.services.join(' + ')}</span>
+                    </span>
+                    <span className="shrink-0 text-sm text-text-muted tabular-nums">
+                      {d.startedAt !== null && clock(d.startedAt, tz)}
+                      {d.endedAt !== null && ` – ${clock(d.endedAt, tz)}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </main>
+    </CounterActions>
+  );
+}
 
-      <section className="space-y-2">
-        <SectionLabel>Next for me</SectionLabel>
-        {v.queue.length === 0 && <p className="text-text-muted">No one waiting</p>}
-        <ul className="divide-y rounded-card border">
-          {v.queue.map((q) => (
-            <li key={q.bookingId} className="flex min-h-tap items-center justify-between gap-2 px-3">
-              <span>
-                <strong>{q.customerName || 'Customer'}</strong> · {q.services.join(' + ')}
-              </span>
-              <span className="text-sm text-text-muted tabular-nums">{clock(q.start, tz)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="space-y-2">
-        <SectionLabel>My work today · {v.done.length} done</SectionLabel>
-        {v.done.length === 0 && <p className="text-text-muted">Nothing finished yet today</p>}
-        <ul className="divide-y rounded-card border">
-          {v.done.map((d) => (
-            <li key={d.bookingId} className="flex min-h-tap items-center justify-between gap-2 px-3">
-              <span>
-                <strong>{d.customerName || 'Customer'}</strong> · {d.services.join(' + ')}
-              </span>
-              <span className="text-sm text-text-muted tabular-nums">
-                {d.startedAt !== null && clock(d.startedAt, tz)}
-                {d.endedAt !== null && ` – ${clock(d.endedAt, tz)}`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </main>
+function Empty({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <p className="flex items-center gap-3 rounded-card border border-dashed p-4 text-text-muted">
+      <Icon aria-hidden className="size-5 shrink-0" />
+      {children}
+    </p>
   );
 }
